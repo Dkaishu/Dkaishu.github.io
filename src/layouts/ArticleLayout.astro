@@ -96,6 +96,13 @@ if (video.youtube && og) {
         <Image src={cover} alt={`${title} 封面`} widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" class="cover" />
       )}
 
+      {toc.length > 1 && (
+        <details class="toc-mobile" data-pagefind-ignore>
+          <summary>本文目录</summary>
+          {toc.map((h) => <a href={`#${h.slug}`} class={h.depth === 3 ? 'sub' : undefined}>{h.text}</a>)}
+        </details>
+      )}
+
       <div class="prose"><slot /></div>
 
       {(tags.length > 0 || tickers.length > 0) && (

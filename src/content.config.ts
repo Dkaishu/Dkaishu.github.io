@@ -46,6 +46,7 @@ const post = ({ image }: { image: () => z.ZodTypeAny }) =>
     chapters,
     video,
     draft: z.boolean().default(false),
+    risk: z.boolean().default(false), // 涉及投资内容时显示风险提示
   });
 
 const folder = (name: string) => glob({ pattern: '**/*.md', base: `./src/content/${name}` });
@@ -53,8 +54,11 @@ const folder = (name: string) => glob({ pattern: '**/*.md', base: `./src/content
 export const collections = {
   daily: defineCollection({ loader: folder('daily'), schema: report }),
   weekly: defineCollection({ loader: folder('weekly'), schema: report }),
-  tech: defineCollection({ loader: folder('tech'), schema: post }),
-  notes: defineCollection({ loader: folder('notes'), schema: post }),
+  // 手写文章：src/content/posts/<栏目>/<文件名>.md
+  posts: defineCollection({
+    loader: glob({ pattern: '*/**/*.md', base: './src/content/posts' }),
+    schema: post,
+  }),
   pages: defineCollection({
     loader: folder('pages'),
     schema: z.object({ title: z.string(), summary: z.string().optional() }),

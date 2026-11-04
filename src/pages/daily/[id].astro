@@ -1,10 +1,10 @@
 ---
 import { render } from 'astro:content';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
-import { getKind } from '../../lib/site';
+import { getReports, sectionLabel } from '../../lib/site';
 
 export async function getStaticPaths() {
-  const items = await getKind('daily');
+  const items = await getReports('daily');
   return items.map((item, i) => ({
     params: { id: item.id },
     props: { item, prev: items[i + 1], next: items[i - 1] },
@@ -20,7 +20,7 @@ const { Content, headings } = await render(item.entry);
   {...data}
   description={item.summary}
   headings={headings}
-  section={{ name: '美股日报', href: '/daily/' }}
+  section={{ name: sectionLabel('daily'), href: '/daily/' }}
   prev={prev}
   next={next}
   finance

@@ -1,23 +1,26 @@
 ---
+import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ItemList from '../../components/ItemList.astro';
-import { getKind, type Kind } from '../../lib/site';
+import { NAV, getPosts, getPostSections, getReports, sectionIntro, sectionLabel } from '../../lib/site';
 
-export function getStaticPaths() {
-  return [
-    { params: { section: 'weekly' }, props: { title: '周报', intro: '一周美股回顾与下周展望。' } },
-    { params: { section: 'tech' }, props: { title: '技术', intro: 'Claude Code 使用经验与开发实践。' } },
-    { params: { section: 'notes' }, props: { title: '心得', intro: '投资、创作与生活中的思考。' } },
-  ];
+export async function getStaticPaths() {
+  // 这些网址有自己的页面
+  const pages = (await getCollection('pages')).map((p) => p.id);
+  const reserved = new Set(['daily', 'videos', 'tags', 'stocks', 'search', ...pages]);
+  const fromNav = NAV.map((n) => n.href.match(/^\/([^/]+)\/?$/)?.[1]).filter(Boolean) as string[];
+  const sections = new Set(['weekly', ...fromNav, ...(await getPostSections())]);
+  return [...sections].filter((s) => !reserved.has(s)).map((section) => ({ params: { section } }));
 }
 
 const { section } = Astro.params;
-const { title, intro } = Astro.props;
-const items = await getKind(section as Kind);
+const title = sectionLabel(section);
+const intro = sectionIntro(section);
+const items = section === 'weekly' ? await getReports('weekly') : await getPosts(section);
 ---
 
-<BaseLayout title={title} description={intro}>
+<BaseLayout title={title} description={intro || `DK说的${title}栏目。`}>
   <h1 class="page-title">{title}</h1>
-  <p class="page-intro">{intro}</p>
+  {intro && <p class="page-intro">{intro}</p>}
   <ItemList items={items} />
 </BaseLayout>

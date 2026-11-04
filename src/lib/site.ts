@@ -1,4 +1,5 @@
 import { getCollection } from 'astro:content';
+import navSource from '../nav.md?raw';
 
 export const SITE = {
   name: 'DK说',
@@ -7,13 +8,18 @@ export const SITE = {
   github: 'https://github.com/Dkaishu',
 };
 
-export type Kind = 'daily' | 'weekly' | 'tech' | 'notes';
-export const KIND_LABEL: Record<Kind, string> = {
-  daily: '美股日报',
-  weekly: '周报',
-  tech: '技术',
-  notes: '心得',
-};
+// 顶部导航来自 src/nav.md
+export const NAV = [...navSource.matchAll(/^\s*[-*]\s+\[([^\]]+)\]\(([^)\s]+)\)[ \t]*(.*)$/gm)].map((m) => ({
+  label: m[1].trim(),
+  href: m[2],
+  intro: m[3].trim(),
+}));
+
+const DEFAULT_LABELS: Record<string, string> = { daily: '美股日报', weekly: '周报', videos: '视频' };
+const navItem = (section: string) => NAV.find((n) => n.href.replace(/^\/|\/$/g, '') === section);
+
+export const sectionLabel = (section: string) => navItem(section)?.label ?? DEFAULT_LABELS[section] ?? section;
+export const sectionIntro = (section: string) => navItem(section)?.intro ?? '';
 
 export const dateStr = (d: Date) => d.toISOString().slice(0, 10);
 export const weekday = (d: Date) => '周' + '日一二三四五六'[d.getUTCDay()];
@@ -40,27 +46,47 @@ export function excerpt(body = '', max = 120) {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
-export async function getKind(kind: Kind) {
-  const list = await getCollection(kind, ({ data }) => !('draft' in data && data.draft));
-  return list
-    .map((entry) => ({
-      kind,
-      entry,
-      id: entry.id,
-      url: `/${kind}/${entry.id}/`,
-      title: entry.data.title,
-      date: entry.data.date,
-      summary: entry.data.summary || excerpt(entry.body),
-      tags: entry.data.tags,
-      cover: entry.data.cover,
-      video: entry.data.video,
-    }))
-    .sort((a, b) => b.date.getTime() - a.date.getTime());
+const newestFirst = <T extends { date: Date }>(list: T[]) =>
+  list.sort((a, b) => b.date.getTime() - a.date.getTime());
+
+const toItem = (section: string, url: string, entry: any) => ({
+  section,
+  entry,
+  id: entry.id as string,
+  url,
+  title: entry.data.title as string,
+  date: entry.data.date as Date,
+  summary: (entry.data.summary || excerpt(entry.body)) as string,
+  tags: entry.data.tags as string[],
+  cover: entry.data.cover,
+  video: entry.data.video as { youtube: string; bilibili: string },
+});
+
+export async function getReports(kind: 'daily' | 'weekly') {
+  const list = await getCollection(kind);
+  return newestFirst(list.map((e) => toItem(kind, `/${kind}/${e.id}/`, e)));
+}
+
+// 手写文章：所在的第一层文件夹就是栏目
+export async function getPosts(section?: string) {
+  const list = await getCollection('posts', ({ data }) => !data.draft);
+  const items = list.map((e) => toItem(e.id.split('/')[0], `/${e.id}/`, e));
+  return newestFirst(section ? items.filter((i) => i.section === section) : items);
 }
 
 export async function getAll() {
-  const groups = await Promise.all((Object.keys(KIND_LABEL) as Kind[]).map(getKind));
-  return groups.flat().sort((a, b) => b.date.getTime() - a.date.getTime());
+  const groups = await Promise.all([getReports('daily'), getReports('weekly'), getPosts()]);
+  return newestFirst(groups.flat());
+}
+
+// 栏目按导航顺序排列，不在导航里的排在后面
+export async function getPostSections() {
+  const found = [...new Set((await getPosts()).map((p) => p.section))];
+  const rank = (s: string) => {
+    const i = NAV.findIndex((n) => n === navItem(s));
+    return i === -1 ? NAV.length : i;
+  };
+  return found.sort((a, b) => rank(a) - rank(b));
 }
 
 export type Item = Awaited<ReturnType<typeof getAll>>[number];

@@ -1,18 +1,18 @@
 # 写作指南
 
-所有内容都是 Markdown 文件，放进对应文件夹并推送到 `main`，1–2 分钟后自动上线。
+所有内容都是 Markdown 文件，推送到 `main` 后 1–2 分钟自动上线。
 
-| 栏目 | 文件夹 | 网址 |
+| 内容 | 位置 | 网址 |
 |---|---|---|
-| 技术 | `src/content/tech/` | `/tech/文件名/` |
-| 心得 | `src/content/notes/` | `/notes/文件名/` |
-| 周报 | `src/content/weekly/` | `/weekly/文件名/` |
+| 手写文章 | `src/content/posts/栏目/文件名.md` | `/栏目/文件名/` |
 | 日报 | `src/content/daily/` | `/daily/文件名/` |
+| 周报 | `src/content/weekly/` | `/weekly/文件名/` |
 | 关于、免责声明 | `src/content/pages/` | `/文件名/` |
+| 顶部导航 | `src/nav.md` | |
 
 ## 写一篇文章
 
-新建 `src/content/tech/claude-code-intro.md`：
+新建 `src/content/posts/tech/claude-code-intro.md`：
 
 ```markdown
 ---
@@ -27,7 +27,7 @@ date: 2026-11-05
 ![图片说明](./images/demo.png)
 ```
 
-只有 `title` 和 `date` 必填。文件名就是网址，建议用小写英文和连字符。
+只有 `title` 和 `date` 必填。所在文件夹决定栏目，文件名决定网址，建议用小写英文和连字符。文章必须放在栏目文件夹里，直接放在 `posts/` 下不会发布。
 
 ## 可选字段
 
@@ -36,6 +36,7 @@ summary: 搜索结果里显示的摘要，建议 80–120 字
 tags: [Claude Code, 效率]
 cover: ./images/cover.png
 draft: true                # 写完之前不发布
+risk: true                 # 涉及投资内容时显示风险提示
 video:
   youtube: 视频ID
   bilibili: BV号
@@ -43,7 +44,28 @@ chapters:
   - { time: "0:00", title: 开场 }
 ```
 
-填了 `video` 的文章会显示播放器，并自动进入“视频”栏目。
+填了 `video` 的文章会显示播放器，并自动进入视频栏目。
+
+## 调整栏目
+
+所有改动都在 `src/nav.md`，一行一个栏目：
+
+```markdown
+- [心得](/notes/) 投资、创作与生活中的思考。
+```
+
+| 想做什么 | 怎么改 |
+|---|---|
+| 改名 | 改方括号里的文字，页面标题和首页同步变化，网址不变 |
+| 改介绍 | 改行尾的文字，它会显示在栏目页上 |
+| 调整顺序 | 移动这一行 |
+| 从导航隐藏 | 删掉这一行，页面和文章都保留 |
+| 新增栏目 | 新建 `src/content/posts/books/`，再加一行 `- [读书](/books/) 读过的书` |
+| 加外部链接 | 加一行 `- [YouTube](https://...)` |
+
+不要修改已有栏目的网址或文件夹名。这样做会改变文章网址，已被搜索引擎收录的链接会失效。想换名字时，只改方括号里的文字。
+
+`daily`、`videos`、`tags`、`stocks`、`search`、`about`、`disclaimer` 已被占用，不能用作新栏目的文件夹名。
 
 ## 本地预览
 

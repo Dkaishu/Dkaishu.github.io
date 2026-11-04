@@ -1,5 +1,5 @@
 ---
-import { dateStr, KIND_LABEL, type Item } from '../lib/site';
+import { dateStr, sectionLabel, type Item } from '../lib/site';
 
 interface Props {
   items: Item[];
@@ -18,7 +18,7 @@ const { items, showKind = false, empty = '内容正在整理中，敬请期待�
         <a href={i.url}>
           <div class="item-meta">
             <time datetime={dateStr(i.date)}>{dateStr(i.date)}</time>
-            {showKind && <span> · {KIND_LABEL[i.kind]}</span>}
+            {showKind && <span> · {sectionLabel(i.section)}</span>}
           </div>
           <div class="item-title">{i.title}</div>
           {i.summary && <p>{i.summary}</p>}

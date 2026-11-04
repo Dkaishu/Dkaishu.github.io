@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { SITE } from '../lib/site';
+import { NAV, SITE } from '../lib/site';
 
 interface Props {
   title?: string;
@@ -16,14 +16,6 @@ const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name}：${SITE.tag
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const path = Astro.url.pathname;
 
-const nav = [
-  ['/daily/', '美股日报'],
-  ['/weekly/', '周报'],
-  ['/videos/', '视频'],
-  ['/notes/', '心得'],
-  ['/tech/', '技术'],
-  ['/about/', '关于'],
-];
 const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
 ---
 
@@ -32,6 +24,15 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      // 在页面绘制前应用主题，避免刷新时闪白
+      try {
+        const saved = localStorage.getItem('theme');
+        if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+      } catch {}
+    </script>
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -58,10 +59,14 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
           <div class="tagline">{SITE.tagline}</div>
         </div>
         <nav aria-label="主导航" class="main-nav">
-          {nav.map(([href, label]) => (
+          {NAV.map(({ href, label }) => (
             <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>{label}</a>
           ))}
           <a href="/search/" class="accent">搜索</a>
+          <button type="button" class="theme-toggle" id="theme-toggle" aria-label="切换夜间模式" aria-pressed="false">
+            <svg class="sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+            <svg class="moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+          </button>
         </nav>
       </div>
     </header>
@@ -79,5 +84,25 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
         本站内容仅为个人观点记录，不构成任何投资建议。
       </div>
     </footer>
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        const btn = document.getElementById('theme-toggle');
+        const system = matchMedia('(prefers-color-scheme: dark)');
+        const isDark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : system.matches);
+        const sync = () => {
+          btn.dataset.dark = String(isDark());
+          btn.setAttribute('aria-pressed', String(isDark()));
+        };
+        btn.addEventListener('click', () => {
+          const next = isDark() ? 'light' : 'dark';
+          root.dataset.theme = next;
+          try { localStorage.setItem('theme', next); } catch {}
+          sync();
+        });
+        system.addEventListener('change', sync);
+        sync();
+      })();
+    </script>
   </body>
 </html>

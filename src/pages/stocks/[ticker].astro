@@ -1,10 +1,10 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { dateStr, getKind, pctClass, pctText } from '../../lib/site';
+import { dateStr, getReports, pctClass, pctText } from '../../lib/site';
 
 export async function getStaticPaths() {
   const records = new Map<string, any[]>();
-  for (const d of await getKind('daily')) {
+  for (const d of await getReports('daily')) {
     for (const m of (d.entry.data as any).movers) {
       const list = records.get(m.symbol) ?? [];
       list.push({ ...m, date: d.date, url: d.url });
