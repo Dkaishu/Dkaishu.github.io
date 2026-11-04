@@ -4,6 +4,7 @@
 
 - [写作指南](docs/writing.md)
 - [服务器自动发布](docs/server-sync.md)
+- [SEO 说明](docs/seo.md)
 
 ```bash
 npm install

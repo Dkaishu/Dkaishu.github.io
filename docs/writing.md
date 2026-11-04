@@ -37,6 +37,9 @@ tags: [Claude Code, 效率]
 cover: ./images/cover.png
 draft: true                # 写完之前不发布
 risk: true                 # 涉及投资内容时显示风险提示
+updated: 2026-12-01        # 大幅修改后填写
+sources:                   # 显示“参考来源”
+  - { title: 来源名称, url: "https://example.com" }
 video:
   youtube: 视频ID
   bilibili: BV号

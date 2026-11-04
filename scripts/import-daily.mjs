@@ -52,7 +52,19 @@ if (!summary) fail('日报缺少开头的摘要引用');
 // 个股表
 const rows = [...md.matchAll(/^\| ([A-Z.]{1,6}) \| ([+-][\d.]+)% \| (\w+) \| (.+) \|$/gm)];
 if (!rows.length) fail('日报里没有个股表');
-const movers = rows.map((m) => ({ symbol: m[1], change_pct: Number(m[2]), driver: m[3], note: m[4].trim() }));
+// 公司名来自播报稿，例如“ORCL，甲骨文今天上涨5.85%”，没有时留空
+const script = existsSync(join(dir, `${day}.broadcast.txt`)) ? read('broadcast.txt') : '';
+const nameOf = (symbol) => {
+  const m = script.match(new RegExp(`^${symbol}，(.+?)(?:今天|今日)?(?:大涨|大跌|暴涨|暴跌|上涨|下跌|收涨|收跌)`, 'm'));
+  return m && m[1].trim() !== symbol ? m[1].trim() : undefined;
+};
+const movers = rows.map((m) => ({
+  symbol: m[1],
+  name: nameOf(m[1]),
+  change_pct: Number(m[2]),
+  driver: m[3],
+  note: m[4].trim(),
+}));
 
 // 指数与板块
 const market = [

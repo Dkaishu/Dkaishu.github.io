@@ -6,7 +6,14 @@ export const SITE = {
   tagline: '美股复盘、视频笔记与技术实践',
   description: 'DK说：每个交易日更新美股日报，同时记录投资心得与 Claude Code 等技术实践。',
   github: 'https://github.com/Dkaishu',
+  // 你的其他公开主页（YouTube、B 站等），帮助搜索引擎确认作者身份
+  sameAs: ['https://github.com/Dkaishu'],
+  // 搜索引擎站长平台给的验证码，填入后自动输出 meta 标签
+  verification: { google: '', bing: '', baidu: '' },
 };
+
+// 内容少于这个数量的标签页和个股页不进索引，避免产生大量薄页面
+export const MIN_ITEMS_TO_INDEX = 2;
 
 // 顶部导航来自 src/nav.md
 export const NAV = [...navSource.matchAll(/^\s*[-*]\s+\[([^\]]+)\]\(([^)\s]+)\)[ \t]*(.*)$/gm)].map((m) => ({
@@ -56,6 +63,8 @@ const toItem = (section: string, url: string, entry: any) => ({
   url,
   title: entry.data.title as string,
   date: entry.data.date as Date,
+  updated: (entry.data.updated ?? entry.data.date) as Date,
+  tickers: (entry.data.tickers ?? []) as string[],
   summary: (entry.data.summary || excerpt(entry.body)) as string,
   tags: entry.data.tags as string[],
   cover: entry.data.cover,
@@ -91,3 +100,31 @@ export async function getPostSections() {
 
 export type Item = Awaited<ReturnType<typeof getAll>>[number];
 export const hasVideo = (i: Item) => Boolean(i.video.youtube || i.video.bilibili);
+
+// 按共同的标签和股票代码挑选相关内容，分数相同时取较新的
+export function relatedItems(all: Item[], url: string, limit = 4) {
+  const self = all.find((i) => i.url === url);
+  if (!self) return [];
+  const keys = new Set([...self.tags, ...self.tickers]);
+  return all
+    .filter((i) => i.url !== url)
+    .map((item) => ({ item, score: [...item.tags, ...item.tickers].filter((k) => keys.has(k)).length }))
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score || b.item.date.getTime() - a.item.date.getTime())
+    .slice(0, limit)
+    .map((r) => r.item);
+}
+
+// 个股记录：标题和个股页共用
+export async function getStockRecords() {
+  const records = new Map<string, { name: string; rows: any[] }>();
+  for (const d of await getReports('daily')) {
+    for (const m of (d.entry.data as any).movers) {
+      const record = records.get(m.symbol) ?? { name: '', rows: [] };
+      record.name ||= m.name ?? '';
+      record.rows.push({ ...m, date: d.date, url: d.url });
+      records.set(m.symbol, record);
+    }
+  }
+  return records;
+}

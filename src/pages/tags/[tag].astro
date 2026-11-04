@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ItemList from '../../components/ItemList.astro';
-import { getAll } from '../../lib/site';
+import { MIN_ITEMS_TO_INDEX, getAll } from '../../lib/site';
 
 export async function getStaticPaths() {
   const all = await getAll();
@@ -16,7 +16,11 @@ const { tag } = Astro.params;
 const { items } = Astro.props;
 ---
 
-<BaseLayout title={`${tag} 相关内容`} description={`DK说关于${tag}的全部文章。`}>
+<BaseLayout
+  title={`${tag} 相关内容`}
+  description={`DK说关于${tag}的 ${items.length} 篇内容，最新一篇：${items[0].title}`}
+  noindex={items.length < MIN_ITEMS_TO_INDEX}
+>
   <h1 class="page-title">#{tag}</h1>
   <ItemList items={items} showKind />
 </BaseLayout>

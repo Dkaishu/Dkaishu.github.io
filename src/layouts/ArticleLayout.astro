@@ -2,29 +2,33 @@
 import { getImage, Image } from 'astro:assets';
 import BaseLayout from './BaseLayout.astro';
 import VideoPlayer from '../components/VideoPlayer.astro';
-import { SITE, dateStr, weekday } from '../lib/site';
+import { SITE, dateStr, getAll, relatedItems, sectionLabel, weekday } from '../lib/site';
 
 interface Link { name: string; href: string }
 interface Props {
   title: string;
   description: string;
   date: Date;
+  updated?: Date;
   cover?: any;
   tags?: string[];
   tickers?: string[];
   highlights?: string[];
   chapters?: { time: string; title: string }[];
   video?: { youtube: string; bilibili: string };
+  sources?: { title: string; url: string }[];
   headings?: { depth: number; slug: string; text: string }[];
   section: Link;
   prev?: { url: string; title: string };
   next?: { url: string; title: string };
   finance?: boolean;
+  news?: boolean;
 }
 
 const {
-  title, description, date, cover, tags = [], tickers = [], highlights = [], chapters = [],
-  video = { youtube: '', bilibili: '' }, headings = [], section, prev, next, finance = false,
+  title, description, date, updated, cover, tags = [], tickers = [], highlights = [], chapters = [],
+  video = { youtube: '', bilibili: '' }, sources = [], headings = [], section, prev, next,
+  finance = false, news = false,
 } = Astro.props;
 
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
@@ -32,20 +36,30 @@ const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
 const abs = (p: string) => new URL(p, Astro.site).href;
 const og = cover ? abs((await getImage({ src: cover, width: 1200, format: 'jpeg' })).src) : undefined;
 const iso = dateStr(date);
+const isoUpdated = dateStr(updated ?? date);
+const related = relatedItems(await getAll(), Astro.url.pathname);
+const seconds = (t: string) => t.split(':').reduce((sum, n) => sum * 60 + Number(n), 0);
 
+const author = { '@type': 'Person', name: SITE.name, url: abs('/about/'), sameAs: SITE.sameAs };
 const jsonLd: object[] = [
   {
     '@context': 'https://schema.org',
-    '@type': 'Article',
+    '@type': news ? 'NewsArticle' : 'BlogPosting',
     headline: title,
     description,
     datePublished: iso,
-    dateModified: iso,
+    dateModified: isoUpdated,
     inLanguage: 'zh-CN',
-    mainEntityOfPage: pageUrl,
-    image: og ? [og] : undefined,
-    author: { '@type': 'Person', name: SITE.name, url: abs('/about/') },
-    publisher: { '@type': 'Organization', name: SITE.name, url: abs('/') },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
+    image: og ? [og] : [abs('/og-default.png')],
+    author,
+    publisher: {
+      '@type': 'Organization',
+      name: SITE.name,
+      url: abs('/'),
+      logo: { '@type': 'ImageObject', url: abs('/logo-512.png'), width: 512, height: 512 },
+    },
+    articleSection: section.name,
     keywords: [...tags, ...tickers].join(',') || undefined,
   },
   {
@@ -59,19 +73,38 @@ const jsonLd: object[] = [
   },
 ];
 if (video.youtube && og) {
+  const watch = `https://www.youtube.com/watch?v=${video.youtube}`;
   jsonLd.push({
     '@context': 'https://schema.org',
     '@type': 'VideoObject',
     name: title,
     description,
     thumbnailUrl: [og],
-    uploadDate: iso,
+    uploadDate: `${iso}T00:00:00+00:00`,
     embedUrl: `https://www.youtube-nocookie.com/embed/${video.youtube}`,
+    contentUrl: watch,
+    // 章节信息让搜索结果可以显示“关键时刻”
+    hasPart: chapters.map((c, i) => ({
+      '@type': 'Clip',
+      name: c.title,
+      startOffset: seconds(c.time),
+      endOffset: chapters[i + 1] ? seconds(chapters[i + 1].time) : undefined,
+      url: `${watch}&t=${seconds(c.time)}s`,
+    })),
   });
 }
 ---
 
-<BaseLayout title={title} description={description} image={og} type="article" jsonLd={jsonLd}>
+<BaseLayout
+  title={title}
+  description={description}
+  image={og}
+  type="article"
+  jsonLd={jsonLd}
+  published={iso}
+  modified={isoUpdated}
+  keywords={[...tags, ...tickers]}
+>
   <div class="article-grid">
     <article class="article" data-pagefind-body>
       <nav aria-label="面包屑" class="crumbs">
@@ -79,7 +112,9 @@ if (video.youtube && og) {
       </nav>
       <h1>{title}</h1>
       <div class="meta">
-        <time datetime={iso}>{iso} {weekday(date)}</time> · {SITE.name}
+        <time datetime={iso}>{iso} {weekday(date)}</time>
+        {isoUpdated !== iso && <> · 更新于 <time datetime={isoUpdated}>{isoUpdated}</time></>}
+        · 作者 <a href="/about/" rel="author">{SITE.name}</a>
       </div>
 
       {highlights.length > 0 && (
@@ -93,7 +128,7 @@ if (video.youtube && og) {
       {(video.youtube || video.bilibili) ? (
         <VideoPlayer video={video} cover={cover} title={title} chapters={chapters} />
       ) : cover && (
-        <Image src={cover} alt={`${title} 封面`} widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" class="cover" />
+        <Image src={cover} alt={`${title} 封面`} widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" class="cover" loading="eager" fetchpriority="high" />
       )}
 
       {toc.length > 1 && (
@@ -105,6 +140,13 @@ if (video.youtube && og) {
 
       <div class="prose"><slot /></div>
 
+      {sources.length > 0 && (
+        <section class="sources">
+          <h2>参考来源</h2>
+          <ul>{sources.map((s) => <li><a href={s.url} rel="nofollow noopener">{s.title}</a></li>)}</ul>
+        </section>
+      )}
+
       {(tags.length > 0 || tickers.length > 0) && (
         <div class="chips">
           {tickers.map((t) => <a href={`/stocks/${t}/`}>{t}</a>)}
@@ -114,6 +156,15 @@ if (video.youtube && og) {
 
       {finance && (
         <p class="risk">风险提示：本文仅为个人观点记录，不构成任何投资建议。数据来自公开渠道，可能存在延迟或错误；市场有风险，据此操作风险自负。</p>
+      )}
+
+      {related.length > 0 && (
+        <section class="related" data-pagefind-ignore>
+          <h2>相关阅读</h2>
+          {related.map((r) => (
+            <a class="row" href={r.url}><small>{dateStr(r.date)} · {sectionLabel(r.section)}</small>{r.title}</a>
+          ))}
+        </section>
       )}
 
       {(prev || next) && (

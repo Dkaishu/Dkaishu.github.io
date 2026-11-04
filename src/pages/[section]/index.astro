@@ -7,7 +7,7 @@ import { NAV, getPosts, getPostSections, getReports, sectionIntro, sectionLabel 
 export async function getStaticPaths() {
   // 这些网址有自己的页面
   const pages = (await getCollection('pages')).map((p) => p.id);
-  const reserved = new Set(['daily', 'videos', 'tags', 'stocks', 'search', ...pages]);
+  const reserved = new Set(['daily', 'videos', 'tags', 'stocks', 'search', 'archive', ...pages]);
   const fromNav = NAV.map((n) => n.href.match(/^\/([^/]+)\/?$/)?.[1]).filter(Boolean) as string[];
   const sections = new Set(['weekly', ...fromNav, ...(await getPostSections())]);
   return [...sections].filter((s) => !reserved.has(s)).map((section) => ({ params: { section } }));
@@ -19,7 +19,7 @@ const intro = sectionIntro(section);
 const items = section === 'weekly' ? await getReports('weekly') : await getPosts(section);
 ---
 
-<BaseLayout title={title} description={intro || `DK说的${title}栏目。`}>
+<BaseLayout title={title} description={intro || `DK说的${title}栏目。`} noindex={items.length === 0}>
   <h1 class="page-title">{title}</h1>
   {intro && <p class="page-intro">{intro}</p>}
   <ItemList items={items} />

@@ -71,7 +71,7 @@ h1, h2, h3 { line-height: 1.35; }
 .site-header { border-bottom: 3px solid var(--rule); }
 .header-row { position: relative; display: flex; flex-wrap: wrap; gap: 8px 40px; align-items: flex-end; justify-content: space-between; padding-block: 20px 12px; }
 .logo { font-family: var(--serif); font-size: 32px; font-weight: 700; line-height: 1.2; }
-.tagline { font-size: 14px; color: var(--muted); }
+.tagline { margin: 0; font-size: 14px; font-weight: 400; line-height: 1.75; color: var(--muted); }
 .main-nav { display: flex; flex-wrap: wrap; gap: 0 22px; font-size: 15px; font-weight: 500; }
 .main-nav a { padding: 10px 0; }
 .main-nav a[aria-current='page'], .main-nav .accent { color: var(--accent); }
@@ -110,7 +110,7 @@ h1, h2, h3 { line-height: 1.35; }
 .lead-row { display: flex; flex-wrap: wrap; gap: 40px; }
 .lead { flex: 999 1 560px; min-width: 0; }
 .lead ul { margin: 0 0 20px; padding-left: 20px; color: var(--ink-2); }
-.lead h1 { font-family: var(--serif); font-size: clamp(30px, 4vw, 44px); margin: 8px 0 16px; }
+.lead h2 { font-family: var(--serif); font-size: clamp(30px, 4vw, 44px); margin: 8px 0 16px; }
 .kicker { font-size: 14px; font-weight: 700; color: var(--accent); }
 .lead-summary { margin: 0 0 16px; font-size: 18px; color: var(--ink-2); }
 .button { display: inline-block; padding: 10px 20px; background: var(--accent); color: var(--on-accent); font-weight: 500; }
@@ -185,6 +185,15 @@ h1, h2, h3 { line-height: 1.35; }
 .pager { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 24px; font-size: 15px; line-height: 1.6; max-width: 800px; }
 .pager a { padding: 12px 16px; border: 1px solid var(--line); }
 .pager small { display: block; color: var(--muted); }
+
+.movers th small { display: block; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.sources, .related { margin-top: 28px; }
+.sources h2, .related h2 { font-size: 18px; margin: 0 0 8px; }
+.sources ul { margin: 0; padding-left: 20px; font-size: 15px; }
+.sources a { color: var(--accent); }
+.related .row { font-size: 16px; line-height: 1.6; }
+.archive-month { max-width: 820px; margin-bottom: 28px; }
+.archive-month h2 { font-size: 18px; margin: 0 0 4px; }
 
 .side { flex: 1 1 240px; min-width: 0; font-size: 15px; line-height: 1.6; }
 .side-inner { position: sticky; top: 16px; }

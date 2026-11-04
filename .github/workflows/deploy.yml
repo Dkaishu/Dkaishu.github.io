@@ -30,3 +30,14 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  notify-search-engines:
+    needs: deploy
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Submit recent URLs to IndexNow
+        run: |
+          site=$(sed -n "s/.*site: '\(.*\)'.*/\1/p" astro.config.mjs)
+          node scripts/indexnow.mjs "$site"

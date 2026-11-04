@@ -16,12 +16,12 @@ const ytUrl = `https://www.youtube.com/watch?v=${video.youtube}`;
 <section class="video" aria-label="视频">
   {video.youtube ? (
     <button type="button" class="video-frame" data-youtube={video.youtube} aria-label={`播放视频：${title}`}>
-      {cover && <Image src={cover} alt="" widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" />}
+      {cover && <Image src={cover} alt="" widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" loading="eager" fetchpriority="high" />}
       <svg viewBox="0 0 24 24" width="72" height="72" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="rgba(0,0,0,.65)"></circle><path d="M10 7.5v9l7-4.5z" fill="#fff"></path></svg>
     </button>
   ) : cover && (
     <a class="video-frame" href={biliUrl} aria-label={`到 B 站观看：${title}`}>
-      <Image src={cover} alt="" widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" />
+      <Image src={cover} alt="" widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" loading="eager" fetchpriority="high" />
     </a>
   )}
   <div class="video-links">

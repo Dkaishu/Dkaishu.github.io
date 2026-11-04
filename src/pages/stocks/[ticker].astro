@@ -1,26 +1,21 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { dateStr, getReports, pctClass, pctText } from '../../lib/site';
+import { MIN_ITEMS_TO_INDEX, dateStr, getStockRecords, pctClass, pctText } from '../../lib/site';
 
 export async function getStaticPaths() {
-  const records = new Map<string, any[]>();
-  for (const d of await getReports('daily')) {
-    for (const m of (d.entry.data as any).movers) {
-      const list = records.get(m.symbol) ?? [];
-      list.push({ ...m, date: d.date, url: d.url });
-      records.set(m.symbol, list);
-    }
-  }
-  return [...records].map(([ticker, rows]) => ({ params: { ticker }, props: { rows } }));
+  const records = await getStockRecords();
+  return [...records].map(([ticker, record]) => ({ params: { ticker }, props: record }));
 }
 
 const { ticker } = Astro.params;
-const { rows } = Astro.props;
+const { name, rows } = Astro.props;
+const label = name ? `${name}（${ticker}）` : ticker;
+const description = `${label}在美股日报中的 ${rows.length} 次异动记录与原因分析。最近一次：${rows[0].note}`.slice(0, 150);
 ---
 
-<BaseLayout title={`${ticker} 股价异动记录`} description={`${ticker} 在美股日报中的历次异动与原因分析，最近一次：${rows[0].note}`.slice(0, 150)}>
+<BaseLayout title={`${label}股价异动记录`} description={description} noindex={rows.length < MIN_ITEMS_TO_INDEX}>
   <nav aria-label="面包屑" class="crumbs"><a href="/">首页</a> / <a href="/stocks/">个股索引</a></nav>
-  <h1 class="page-title">{ticker} 异动记录</h1>
+  <h1 class="page-title">{label}异动记录</h1>
   <ul class="item-list">
     {rows.map((r: any) => (
       <li>

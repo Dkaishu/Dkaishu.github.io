@@ -45,7 +45,7 @@ const jsonLd = [{
     <div class="lead-row">
       <article class="lead">
         <div class="kicker">{sectionLabel('daily')} · {dateStr(latest.date)} {weekday(latest.date)}</div>
-        <h1><a href={latest.url}>{latest.title}</a></h1>
+        <h2><a href={latest.url}>{latest.title}</a></h2>
         <p class="lead-summary">{latest.summary}</p>
         {data.highlights?.length > 0 && <ul>{data.highlights.map((h: string) => <li>{h}</li>)}</ul>}
         <a class="button" href={latest.url}>阅读全文</a>
@@ -54,7 +54,7 @@ const jsonLd = [{
       <aside class="lead-side">
         {latest.cover && (
           <a href={latest.url} class="lead-cover" tabindex="-1" aria-hidden="true">
-            <Image src={latest.cover} alt="" widths={[400, 800]} sizes="(max-width: 860px) 100vw, 360px" />
+            <Image src={latest.cover} alt="" widths={[400, 800]} sizes="(max-width: 860px) 100vw, 360px" loading="eager" />
           </a>
         )}
         {topMovers.length > 0 && (

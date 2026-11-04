@@ -6,6 +6,7 @@ const video = z
   .object({ youtube: z.string().default(''), bilibili: z.string().default('') })
   .default({ youtube: '', bilibili: '' });
 const chapters = z.array(z.object({ time: z.string(), title: z.string() })).default([]);
+const sources = z.array(z.object({ title: z.string(), url: z.string().url() })).default([]);
 
 // 日报和周报：由程序生成，字段较全
 const report = ({ image }: { image: () => z.ZodTypeAny }) =>
@@ -25,6 +26,7 @@ const report = ({ image }: { image: () => z.ZodTypeAny }) =>
       .array(
         z.object({
           symbol: z.string(),
+          name: z.string().optional(),
           change_pct: z.number(),
           driver: z.string(),
           note: z.string(),
@@ -33,6 +35,8 @@ const report = ({ image }: { image: () => z.ZodTypeAny }) =>
       .default([]),
     chapters,
     video,
+    sources,
+    updated: z.coerce.date().optional(),
   });
 
 // 手写文章：只有 title 和 date 必填
@@ -45,6 +49,8 @@ const post = ({ image }: { image: () => z.ZodTypeAny }) =>
     tags: z.array(z.string()).default([]),
     chapters,
     video,
+    sources,
+    updated: z.coerce.date().optional(), // 大幅修改后填写，告诉搜索引擎内容已更新
     draft: z.boolean().default(false),
     risk: z.boolean().default(false), // 涉及投资内容时显示风险提示
   });

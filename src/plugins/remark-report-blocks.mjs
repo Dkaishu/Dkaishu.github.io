@@ -35,7 +35,7 @@ function movers(rows = []) {
   const body = rows
     .map(
       (r) =>
-        `<tr><th scope="row"><a href="/stocks/${esc(r.symbol)}/">${esc(r.symbol)}</a></th><td class="num">${pct(r.change_pct)}</td><td class="nowrap">${esc(DRIVERS[r.driver] ?? r.driver)}</td><td>${esc(r.note)}</td></tr>`,
+        `<tr><th scope="row"><a href="/stocks/${esc(r.symbol)}/">${esc(r.symbol)}</a>${r.name ? `<small>${esc(r.name)}</small>` : ''}</th><td class="num">${pct(r.change_pct)}</td><td class="nowrap">${esc(DRIVERS[r.driver] ?? r.driver)}</td><td>${esc(r.note)}</td></tr>`,
     )
     .join('');
   return `<div class="table-wrap"><table class="data movers"><thead><tr><th scope="col">代码</th><th scope="col" class="num">涨跌幅</th><th scope="col">驱动</th><th scope="col">简析</th></tr></thead><tbody>${body}</tbody></table></div>`;

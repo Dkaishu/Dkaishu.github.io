@@ -1,0 +1,23 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { dateStr, getAll, sectionLabel } from '../lib/site';
+
+// 所有内容集中在一页，老文章也只需两次点击就能到达
+const months = new Map<string, Awaited<ReturnType<typeof getAll>>>();
+for (const item of await getAll()) {
+  const key = dateStr(item.date).slice(0, 7);
+  months.set(key, [...(months.get(key) ?? []), item]);
+}
+---
+
+<BaseLayout title="全部文章" description="DK说的全部文章，按月份排列。">
+  <h1 class="page-title">全部文章</h1>
+  {[...months].map(([month, items]) => (
+    <section class="archive-month">
+      <h2>{month.replace('-', ' 年 ')} 月</h2>
+      {items.map((i) => (
+        <a class="row" href={i.url}><small>{dateStr(i.date)} · {sectionLabel(i.section)}</small>{i.title}</a>
+      ))}
+    </section>
+  ))}
+</BaseLayout>

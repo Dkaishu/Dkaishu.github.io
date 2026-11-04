@@ -70,10 +70,12 @@ market:
 sectors:
   - { name: 科技, change_pct: 1.31 }
 movers:
-  - { symbol: SHOP, change_pct: -8.74, driver: earnings, note: "简析" }
+  - { symbol: SHOP, name: Shopify, change_pct: -8.74, driver: earnings, note: "简析" }
 chapters:
   - { time: "0:00", title: 当日大盘 }
 video: { youtube: "", bilibili: "" }
+sources:
+  - { title: "来源名称", url: "https://example.com" }
 ---
 
 ## 大盘综述
