@@ -1,0 +1,114 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE, dateStr, weekday, getKind, getAll, hasVideo, numText, pctText, pctClass } from '../lib/site';
+
+const [dailies, weeklies, tech, notes, all] = await Promise.all([
+  getKind('daily'), getKind('weekly'), getKind('tech'), getKind('notes'), getAll(),
+]);
+const latest = dailies[0];
+const data = latest?.entry.data as any;
+const topMovers = [...(data?.movers ?? [])]
+  .sort((a, b) => Math.abs(b.change_pct) - Math.abs(a.change_pct))
+  .slice(0, 5);
+const videos = all.filter(hasVideo).slice(0, 3);
+const columns = [
+  { title: '技术', href: '/tech/', items: tech.slice(0, 4) },
+  { title: '心得', href: '/notes/', items: notes.slice(0, 4) },
+].filter((c) => c.items.length);
+
+const jsonLd = [{
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: SITE.name,
+  url: new URL('/', Astro.site).href,
+  inLanguage: 'zh-CN',
+  description: SITE.description,
+}];
+---
+
+<BaseLayout jsonLd={jsonLd}>
+  {data?.market?.length > 0 && (
+    <section slot="top" class="ticker-strip" aria-label="市场概览">
+      <div class="wrap ticker-row">
+        {data.market.map((m: any) => (
+          <div>
+            <span class="ticker-name">{m.name}</span>
+            <span class="ticker-value">{numText(m.close)} <span class={`pct ${pctClass(m.change_pct)}`}>{pctText(m.change_pct)}</span></span>
+          </div>
+        ))}
+        <div class="ticker-date">{dateStr(latest.date)} 收盘</div>
+      </div>
+    </section>
+  )}
+
+  {latest ? (
+    <div class="lead-row">
+      <article class="lead">
+        <div class="kicker">美股日报 · {dateStr(latest.date)} {weekday(latest.date)}</div>
+        <h1><a href={latest.url}>{latest.title}</a></h1>
+        <p class="lead-summary">{latest.summary}</p>
+        {data.highlights?.length > 0 && <ul>{data.highlights.map((h: string) => <li>{h}</li>)}</ul>}
+        <a class="button" href={latest.url}>阅读全文</a>
+      </article>
+
+      <aside class="lead-side">
+        {latest.cover && (
+          <a href={latest.url} class="lead-cover" tabindex="-1" aria-hidden="true">
+            <Image src={latest.cover} alt="" widths={[400, 800]} sizes="(max-width: 860px) 100vw, 360px" />
+          </a>
+        )}
+        {topMovers.length > 0 && (
+          <>
+            <h2>今日异动</h2>
+            {topMovers.map((m) => (
+              <a class="mover" href={`/stocks/${m.symbol}/`}>
+                <span>{m.symbol}</span>
+                <span class={`pct ${pctClass(m.change_pct)}`}>{pctText(m.change_pct)}</span>
+              </a>
+            ))}
+          </>
+        )}
+      </aside>
+    </div>
+  ) : (
+    <p class="empty">第一篇日报即将发布。</p>
+  )}
+
+  {(dailies.length > 1 || weeklies.length > 0 || videos.length > 0 || columns.length > 0) && (
+    <div class="home-columns">
+      {dailies.length > 1 && (
+        <section>
+          <h2><a href="/daily/">近期日报</a></h2>
+          {dailies.slice(1, 6).map((d) => (
+            <a class="row" href={d.url}><small>{dateStr(d.date)}</small>{d.title}</a>
+          ))}
+        </section>
+      )}
+      {weeklies.length > 0 && (
+        <section>
+          <h2><a href="/weekly/">周报</a></h2>
+          {weeklies.slice(0, 4).map((d) => (
+            <a class="row" href={d.url}><small>{dateStr(d.date)}</small>{d.title}</a>
+          ))}
+        </section>
+      )}
+      {videos.length > 0 && (
+        <section>
+          <h2><a href="/videos/">视频</a></h2>
+          {videos.map((v) => (
+            <a class="row" href={v.url}><small>{dateStr(v.date)}</small>{v.title}</a>
+          ))}
+        </section>
+      )}
+      {columns.map((c) => (
+        <section>
+          <h2><a href={c.href}>{c.title}</a></h2>
+          {c.items.map((p) => (
+            <a class="row" href={p.url}><small>{dateStr(p.date)}</small>{p.title}</a>
+          ))}
+        </section>
+      ))}
+    </div>
+  )}
+</BaseLayout>

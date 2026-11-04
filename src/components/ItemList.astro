@@ -1,0 +1,29 @@
+---
+import { dateStr, KIND_LABEL, type Item } from '../lib/site';
+
+interface Props {
+  items: Item[];
+  showKind?: boolean;
+  empty?: string;
+}
+const { items, showKind = false, empty = '内容正在整理中，敬请期待。' } = Astro.props;
+---
+
+{items.length === 0 ? (
+  <p class="empty">{empty}</p>
+) : (
+  <ul class="item-list">
+    {items.map((i) => (
+      <li>
+        <a href={i.url}>
+          <div class="item-meta">
+            <time datetime={dateStr(i.date)}>{dateStr(i.date)}</time>
+            {showKind && <span> · {KIND_LABEL[i.kind]}</span>}
+          </div>
+          <div class="item-title">{i.title}</div>
+          {i.summary && <p>{i.summary}</p>}
+        </a>
+      </li>
+    ))}
+  </ul>
+)}

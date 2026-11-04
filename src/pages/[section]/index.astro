@@ -1,0 +1,23 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ItemList from '../../components/ItemList.astro';
+import { getKind, type Kind } from '../../lib/site';
+
+export function getStaticPaths() {
+  return [
+    { params: { section: 'weekly' }, props: { title: '周报', intro: '一周美股回顾与下周展望。' } },
+    { params: { section: 'tech' }, props: { title: '技术', intro: 'Claude Code 使用经验与开发实践。' } },
+    { params: { section: 'notes' }, props: { title: '心得', intro: '投资、创作与生活中的思考。' } },
+  ];
+}
+
+const { section } = Astro.params;
+const { title, intro } = Astro.props;
+const items = await getKind(section as Kind);
+---
+
+<BaseLayout title={title} description={intro}>
+  <h1 class="page-title">{title}</h1>
+  <p class="page-intro">{intro}</p>
+  <ItemList items={items} />
+</BaseLayout>

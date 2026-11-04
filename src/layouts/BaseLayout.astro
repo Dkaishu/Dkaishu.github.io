@@ -1,0 +1,83 @@
+---
+import '../styles/global.css';
+import { SITE } from '../lib/site';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  type?: 'website' | 'article';
+  jsonLd?: object[];
+  noindex?: boolean;
+}
+
+const { title, description = SITE.description, image, type = 'website', jsonLd = [], noindex = false } = Astro.props;
+const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name}：${SITE.tagline}`;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const path = Astro.url.pathname;
+
+const nav = [
+  ['/daily/', '美股日报'],
+  ['/weekly/', '周报'],
+  ['/videos/', '视频'],
+  ['/notes/', '心得'],
+  ['/tech/', '技术'],
+  ['/about/', '关于'],
+];
+const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:type" content={type} />
+    <meta property="og:title" content={title ?? SITE.name} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {image && <meta property="og:image" content={image} />}
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+    <link rel="alternate" type="application/rss+xml" title={SITE.name} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {jsonLd.map((o) => <script type="application/ld+json" set:html={toJson(o)} />)}
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到正文</a>
+    <header class="site-header">
+      <div class="wrap header-row">
+        <div>
+          <a class="logo" href="/">{SITE.name}</a>
+          <div class="tagline">{SITE.tagline}</div>
+        </div>
+        <nav aria-label="主导航" class="main-nav">
+          {nav.map(([href, label]) => (
+            <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>{label}</a>
+          ))}
+          <a href="/search/" class="accent">搜索</a>
+        </nav>
+      </div>
+    </header>
+    <slot name="top" />
+    <main id="main" class="wrap main"><slot /></main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <nav aria-label="页脚" class="footer-nav">
+          <a href="/rss.xml">RSS</a>
+          <a href="/stocks/">个股索引</a>
+          <a href="/tags/">标签</a>
+          <a href={SITE.github}>GitHub</a>
+          <a href="/disclaimer/">免责声明</a>
+        </nav>
+        本站内容仅为个人观点记录，不构成任何投资建议。
+      </div>
+    </footer>
+  </body>
+</html>

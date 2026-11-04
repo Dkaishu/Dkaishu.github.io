@@ -1,0 +1,22 @@
+{
+  "name": "dk-blog",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && pagefind --site dist",
+    "preview": "astro preview",
+    "import:daily": "node scripts/import-daily.mjs"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.3.5",
+    "@astrojs/rss": "^4.0.19",
+    "@astrojs/sitemap": "^3.7.4",
+    "astro": "^7.4.5",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "pagefind": "^1.6.0"
+  }
+}

@@ -1,0 +1,13 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ItemList from '../../components/ItemList.astro';
+import { getAll, hasVideo } from '../../lib/site';
+
+const items = (await getAll()).filter(hasVideo);
+---
+
+<BaseLayout title="视频" description="DK说的 YouTube 与 B 站视频，每期都附完整文字内容。">
+  <h1 class="page-title">视频</h1>
+  <p class="page-intro">每期视频都附完整文字内容，可以看也可以读。</p>
+  <ItemList items={items} showKind empty="视频上传后会显示在这里。" />
+</BaseLayout>

@@ -1,0 +1,16 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getKind } from '../../lib/site';
+
+const counts = new Map<string, number>();
+for (const d of await getKind('daily')) {
+  for (const m of (d.entry.data as any).movers) counts.set(m.symbol, (counts.get(m.symbol) ?? 0) + 1);
+}
+const stocks = [...counts].sort((a, b) => a[0].localeCompare(b[0]));
+---
+
+<BaseLayout title="个股索引" description="日报提到过的全部美股个股及其历史异动记录。">
+  <h1 class="page-title">个股索引</h1>
+  <p class="page-intro">日报提到过的全部个股，点开可以看到历次异动。</p>
+  <div class="chips">{stocks.map(([s, n]) => <a href={`/stocks/${s}/`}>{s} ({n})</a>)}</div>
+</BaseLayout>

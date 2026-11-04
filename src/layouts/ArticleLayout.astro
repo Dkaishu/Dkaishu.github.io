@@ -1,0 +1,129 @@
+---
+import { getImage, Image } from 'astro:assets';
+import BaseLayout from './BaseLayout.astro';
+import VideoPlayer from '../components/VideoPlayer.astro';
+import { SITE, dateStr, weekday } from '../lib/site';
+
+interface Link { name: string; href: string }
+interface Props {
+  title: string;
+  description: string;
+  date: Date;
+  cover?: any;
+  tags?: string[];
+  tickers?: string[];
+  highlights?: string[];
+  chapters?: { time: string; title: string }[];
+  video?: { youtube: string; bilibili: string };
+  headings?: { depth: number; slug: string; text: string }[];
+  section: Link;
+  prev?: { url: string; title: string };
+  next?: { url: string; title: string };
+  finance?: boolean;
+}
+
+const {
+  title, description, date, cover, tags = [], tickers = [], highlights = [], chapters = [],
+  video = { youtube: '', bilibili: '' }, headings = [], section, prev, next, finance = false,
+} = Astro.props;
+
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
+const abs = (p: string) => new URL(p, Astro.site).href;
+const og = cover ? abs((await getImage({ src: cover, width: 1200, format: 'jpeg' })).src) : undefined;
+const iso = dateStr(date);
+
+const jsonLd: object[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: title,
+    description,
+    datePublished: iso,
+    dateModified: iso,
+    inLanguage: 'zh-CN',
+    mainEntityOfPage: pageUrl,
+    image: og ? [og] : undefined,
+    author: { '@type': 'Person', name: SITE.name, url: abs('/about/') },
+    publisher: { '@type': 'Organization', name: SITE.name, url: abs('/') },
+    keywords: [...tags, ...tickers].join(',') || undefined,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '首页', item: abs('/') },
+      { '@type': 'ListItem', position: 2, name: section.name, item: abs(section.href) },
+      { '@type': 'ListItem', position: 3, name: title, item: pageUrl },
+    ],
+  },
+];
+if (video.youtube && og) {
+  jsonLd.push({
+    '@context': 'https://schema.org',
+    '@type': 'VideoObject',
+    name: title,
+    description,
+    thumbnailUrl: [og],
+    uploadDate: iso,
+    embedUrl: `https://www.youtube-nocookie.com/embed/${video.youtube}`,
+  });
+}
+---
+
+<BaseLayout title={title} description={description} image={og} type="article" jsonLd={jsonLd}>
+  <div class="article-grid">
+    <article class="article" data-pagefind-body>
+      <nav aria-label="面包屑" class="crumbs">
+        <a href="/">首页</a> / <a href={section.href}>{section.name}</a>
+      </nav>
+      <h1>{title}</h1>
+      <div class="meta">
+        <time datetime={iso}>{iso} {weekday(date)}</time> · {SITE.name}
+      </div>
+
+      {highlights.length > 0 && (
+        <section class="summary-box">
+          <h2 class="summary-title" data-pagefind-ignore>今日要点</h2>
+          <p class="lede">{description}</p>
+          <ul>{highlights.map((h) => <li>{h}</li>)}</ul>
+        </section>
+      )}
+
+      {(video.youtube || video.bilibili) ? (
+        <VideoPlayer video={video} cover={cover} title={title} chapters={chapters} />
+      ) : cover && (
+        <Image src={cover} alt={`${title} 封面`} widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" class="cover" />
+      )}
+
+      <div class="prose"><slot /></div>
+
+      {(tags.length > 0 || tickers.length > 0) && (
+        <div class="chips">
+          {tickers.map((t) => <a href={`/stocks/${t}/`}>{t}</a>)}
+          {tags.map((t) => <a href={`/tags/${t}/`}>#{t}</a>)}
+        </div>
+      )}
+
+      {finance && (
+        <p class="risk">风险提示：本文仅为个人观点记录，不构成任何投资建议。数据来自公开渠道，可能存在延迟或错误；市场有风险，据此操作风险自负。</p>
+      )}
+
+      {(prev || next) && (
+        <nav aria-label="上下篇" class="pager" data-pagefind-ignore>
+          {prev && <a href={prev.url}><small>上一篇</small>{prev.title}</a>}
+          {next && <a href={next.url}><small>下一篇</small>{next.title}</a>}
+        </nav>
+      )}
+    </article>
+
+    {toc.length > 1 && (
+      <aside class="side">
+        <div class="side-inner">
+          <h2>本文目录</h2>
+          {toc.map((h) => <a href={`#${h.slug}`} class={h.depth === 3 ? 'sub' : undefined}>{h.text}</a>)}
+        </div>
+      </aside>
+    )}
+  </div>
+</BaseLayout>

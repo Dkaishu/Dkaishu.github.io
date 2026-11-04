@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ItemList from '../../components/ItemList.astro';
+import { getAll } from '../../lib/site';
+
+export async function getStaticPaths() {
+  const all = await getAll();
+  const tags = [...new Set(all.flatMap((i) => i.tags))];
+  return tags.map((tag) => ({
+    params: { tag },
+    props: { items: all.filter((i) => i.tags.includes(tag)) },
+  }));
+}
+
+const { tag } = Astro.params;
+const { items } = Astro.props;
+---
+
+<BaseLayout title={`${tag} 相关内容`} description={`DK说关于${tag}的全部文章。`}>
+  <h1 class="page-title">#{tag}</h1>
+  <ItemList items={items} showKind />
+</BaseLayout>

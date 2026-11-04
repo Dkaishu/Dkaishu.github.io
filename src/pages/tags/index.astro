@@ -1,0 +1,15 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAll } from '../../lib/site';
+
+const counts = new Map<string, number>();
+for (const item of await getAll()) {
+  for (const tag of item.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+}
+const tags = [...counts].sort((a, b) => b[1] - a[1]);
+---
+
+<BaseLayout title="标签" description="按主题浏览 DK说的全部内容。">
+  <h1 class="page-title">标签</h1>
+  <div class="chips">{tags.map(([tag, n]) => <a href={`/tags/${tag}/`}>#{tag} ({n})</a>)}</div>
+</BaseLayout>

@@ -1,0 +1,31 @@
+---
+import { render } from 'astro:content';
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import { getKind, KIND_LABEL } from '../../lib/site';
+
+export async function getStaticPaths() {
+  const groups = await Promise.all((['tech', 'notes'] as const).map(getKind));
+  return groups.flatMap((items) =>
+    items.map((item, i) => ({
+      params: { section: item.kind, id: item.id },
+      props: { item, prev: items[i + 1], next: items[i - 1] },
+    })),
+  );
+}
+
+const { item, prev, next } = Astro.props;
+const data = item.entry.data as any;
+const { Content, headings } = await render(item.entry);
+---
+
+<ArticleLayout
+  {...data}
+  description={item.summary}
+  headings={headings}
+  section={{ name: KIND_LABEL[item.kind], href: `/${item.kind}/` }}
+  prev={prev}
+  next={next}
+  finance={item.kind === 'notes'}
+>
+  <Content />
+</ArticleLayout>

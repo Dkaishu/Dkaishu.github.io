@@ -1,0 +1,57 @@
+---
+import { Image } from 'astro:assets';
+
+interface Props {
+  video: { youtube: string; bilibili: string };
+  cover?: any;
+  title: string;
+  chapters?: { time: string; title: string }[];
+}
+const { video, cover, title, chapters = [] } = Astro.props;
+const seconds = (t: string) => t.split(':').reduce((sum, n) => sum * 60 + Number(n), 0);
+const biliUrl = `https://www.bilibili.com/video/${video.bilibili}/`;
+const ytUrl = `https://www.youtube.com/watch?v=${video.youtube}`;
+---
+
+<section class="video" aria-label="视频">
+  {video.youtube ? (
+    <button type="button" class="video-frame" data-youtube={video.youtube} aria-label={`播放视频：${title}`}>
+      {cover && <Image src={cover} alt="" widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" />}
+      <svg viewBox="0 0 24 24" width="72" height="72" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="rgba(0,0,0,.65)"></circle><path d="M10 7.5v9l7-4.5z" fill="#fff"></path></svg>
+    </button>
+  ) : cover && (
+    <a class="video-frame" href={biliUrl} aria-label={`到 B 站观看：${title}`}>
+      <Image src={cover} alt="" widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" />
+    </a>
+  )}
+  <div class="video-links">
+    {video.youtube && <a href={ytUrl}>在 YouTube 观看</a>}
+    {video.bilibili && <a href={biliUrl}>在 B 站观看</a>}
+  </div>
+  {chapters.length > 0 && (
+    <ol class="chapters">
+      {chapters.map((c) => (
+        <li>
+          {video.youtube
+            ? <a href={`${ytUrl}&t=${seconds(c.time)}s`}><span>{c.time}</span>{c.title}</a>
+            : <><span>{c.time}</span>{c.title}</>}
+        </li>
+      ))}
+    </ol>
+  )}
+</section>
+
+<script>
+  // 点击后才加载 YouTube，避免拖慢页面；国内打不开时下方仍有 B 站链接
+  document.querySelectorAll<HTMLButtonElement>('[data-youtube]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const frame = document.createElement('iframe');
+      frame.src = `https://www.youtube-nocookie.com/embed/${btn.dataset.youtube}?autoplay=1`;
+      frame.title = btn.getAttribute('aria-label') ?? '视频';
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+      frame.allowFullscreen = true;
+      frame.className = 'video-frame';
+      btn.replaceWith(frame);
+    });
+  });
+</script>

@@ -1,0 +1,23 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ItemList from '../../components/ItemList.astro';
+import { getKind } from '../../lib/site';
+
+export const getStaticPaths = (async ({ paginate }) => paginate(await getKind('daily'), { pageSize: 30 })) satisfies GetStaticPaths;
+
+const { page } = Astro.props;
+const suffix = page.currentPage > 1 ? ` 第 ${page.currentPage} 页` : '';
+---
+
+<BaseLayout title={`美股日报${suffix}`} description="每个交易日更新的美股复盘：大盘综述、个股异动与热点深挖。">
+  <h1 class="page-title">美股日报</h1>
+  <p class="page-intro">每个交易日更新：大盘综述、个股异动与热点深挖。</p>
+  <ItemList items={page.data} />
+  {(page.url.prev || page.url.next) && (
+    <nav aria-label="分页" class="pager">
+      {page.url.prev && <a href={page.url.prev}>较新的日报</a>}
+      {page.url.next && <a href={page.url.next}>较早的日报</a>}
+    </nav>
+  )}
+</BaseLayout>
