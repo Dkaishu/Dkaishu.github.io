@@ -97,7 +97,7 @@ img { max-width: 100%; height: auto; display: block; }
 h1, h2, h3 { line-height: 1.3; letter-spacing: -0.015em; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
-.wrap { max-width: min(1560px, 95vw); width: 100%; margin: 0 auto; padding-inline: clamp(16px, 2.2vw, 32px); }
+.wrap { max-width: min(1760px, 96vw); width: 100%; margin: 0 auto; padding-inline: clamp(16px, 2vw, 28px); }
 .main { flex: 1 0 auto; padding-block: 28px 64px; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 16px; top: 8px; padding: 8px 12px; background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius-sm); z-index: 30; }
@@ -523,8 +523,8 @@ h1, h2, h3 { line-height: 1.3; letter-spacing: -0.015em; }
 /* 文章页：宽屏大画幅 + 紧凑右侧吸顶边栏（默认 align-items: stretch 保证 aside 撑满高度，sticky 才能生效） */
 .article-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 244px;
-  gap: 36px 40px;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 36px 56px;
 }
 .article { min-width: 0; max-width: 100%; font-size: 16.5px; line-height: 1.85; }
 .article.single { max-width: 860px; margin-inline: auto; }
