@@ -300,7 +300,7 @@ function movers(rows = []) {
     <div class="mover-popover" data-mover-popover role="tooltip" hidden>
       <div class="popover-head">
         <div class="popover-title">
-          <a class="popover-sym" data-pop-link href="#"></a>
+          <span class="popover-sym" data-pop-link></span>
           <span class="popover-name" data-pop-name></span>
           <span class="driver-badge" data-pop-driver></span>
         </div>
@@ -308,7 +308,7 @@ function movers(rows = []) {
       </div>
       <div class="popover-sub" data-pop-sub hidden></div>
       <p class="popover-note" data-pop-note></p>
-      <a class="popover-more" data-pop-more href="#"></a>
+      <div class="popover-more" data-pop-more></div>
     </div>
   </div>`;
 }

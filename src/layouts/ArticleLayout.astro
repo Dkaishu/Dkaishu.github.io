@@ -268,9 +268,9 @@ if (video.youtube && og) {
           activeRow = row;
           row.classList.add('is-hovered');
 
-          const { symbol, name, close, pct, dir, pct5d, dir5d, driver, driverLabel, href } = row.dataset;
+          const { symbol, name, close, pct, dir, pct5d, dir5d, driver, driverLabel } = row.dataset;
           const note = row.querySelector('.mover-note-inline p')?.textContent ?? '';
-          if (popLink) { popLink.textContent = symbol; popLink.setAttribute('href', href); }
+          if (popLink) popLink.textContent = symbol;
           if (popName) popName.textContent = name || '';
           if (popDriver) { popDriver.textContent = driverLabel; popDriver.className = `driver-badge ${driver}`; }
           if (popPct) { popPct.textContent = pct; popPct.className = `pct pct-pill ${dir}`; }
