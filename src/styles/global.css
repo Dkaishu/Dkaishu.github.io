@@ -141,10 +141,8 @@ h1, h2, h3 { line-height: 1.3; letter-spacing: -0.015em; }
   gap: 6px 24px;
   align-items: center;
   justify-content: space-between;
-  padding-block: 11px;
-  transition: padding .18s ease;
+  padding-block: 9px;
 }
-.site-header.is-scrolled .header-row { padding-block: 7px; }
 .brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .logo {
   font-family: var(--serif);
