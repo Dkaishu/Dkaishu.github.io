@@ -1,0 +1,98 @@
+---
+import QRCode from 'qrcode';
+
+interface Props {
+  url: string;
+  title: string;
+}
+const { url, title } = Astro.props;
+// 构建期直接生成纯本地 SVG 二维码，零外链依赖、国内访问零延迟
+const qrSvg = await QRCode.toString(url, {
+  type: 'svg',
+  margin: 1,
+  width: 152,
+  color: { dark: '#0f172a', light: '#ffffff' },
+});
+---
+
+<div class="share-wrap" data-share-wrap data-pagefind-ignore>
+  <button
+    type="button"
+    class="share-btn"
+    data-share-trigger
+    aria-expanded="false"
+    aria-haspopup="true"
+  >
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+    <span>分享</span>
+  </button>
+
+  <div class="share-popover" data-share-popover hidden>
+    <div class="share-qr" set:html={qrSvg} />
+    <div class="share-tip">微信 / 手机扫码阅读</div>
+    <div class="share-copy-row">
+      <input type="text" class="share-url" value={url} readonly aria-label="文章链接" data-share-input />
+      <button type="button" class="share-copy-btn" data-share-copy data-url={url} data-title={title}>复制链接</button>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    document.querySelectorAll('[data-share-wrap]').forEach((wrap) => {
+      const btn = wrap.querySelector('[data-share-trigger]');
+      const pop = wrap.querySelector('[data-share-popover]');
+      const copyBtn = wrap.querySelector('[data-share-copy]');
+      const input = wrap.querySelector('[data-share-input]');
+      if (!btn || !pop) return;
+
+      const close = () => {
+        pop.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+      };
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = pop.hidden;
+        pop.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!wrap.contains(e.target)) close();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') close();
+      });
+
+      if (input) {
+        input.addEventListener('click', () => input.select());
+      }
+
+      if (copyBtn) {
+        let timer = null;
+        copyBtn.addEventListener('click', async () => {
+          const text = copyBtn.dataset.url || location.href;
+          try {
+            if (navigator.clipboard?.writeText) {
+              await navigator.clipboard.writeText(text);
+            } else if (input) {
+              input.select();
+              document.execCommand('copy');
+            }
+            copyBtn.textContent = '已复制';
+            copyBtn.classList.add('is-copied');
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              copyBtn.textContent = '复制链接';
+              copyBtn.classList.remove('is-copied');
+            }, 2000);
+          } catch {
+            if (input) input.select();
+          }
+        });
+      }
+    });
+  })();
+</script>

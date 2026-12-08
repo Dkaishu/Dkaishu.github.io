@@ -144,7 +144,31 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
         sync();
 
         if (header) {
-          const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 12);
+          let lastY = window.scrollY;
+          let ticking = false;
+          const mobileMq = matchMedia('(max-width: 640px)');
+          const onScroll = () => {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(() => {
+              const y = window.scrollY;
+              header.classList.toggle('is-scrolled', y > 12);
+              if (mobileMq.matches) {
+                const searchFocused = document.activeElement === document.getElementById('header-search-input');
+                if (y <= 48 || searchFocused) {
+                  header.classList.remove('is-hidden');
+                } else if (y - lastY > 10 && y > 88) {
+                  header.classList.add('is-hidden');
+                } else if (lastY - y > 8) {
+                  header.classList.remove('is-hidden');
+                }
+              } else {
+                header.classList.remove('is-hidden');
+              }
+              lastY = y;
+              ticking = false;
+            });
+          };
           window.addEventListener('scroll', onScroll, { passive: true });
           onScroll();
         }

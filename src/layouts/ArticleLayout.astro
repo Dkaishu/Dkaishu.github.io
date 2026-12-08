@@ -3,6 +3,7 @@ import { getImage, Image } from 'astro:assets';
 import BaseLayout from './BaseLayout.astro';
 import VideoPlayer from '../components/VideoPlayer.astro';
 import Comments from '../components/Comments.astro';
+import ShareButton from '../components/ShareButton.astro';
 import { SITE, dateStr, getAll, relatedItems, sectionLabel, weekday } from '../lib/site';
 
 interface Link { name: string; href: string }
@@ -116,10 +117,13 @@ if (video.youtube && og) {
         <a href="/">首页</a> / <a href={section.href}>{section.name}</a>
       </nav>
       <h1>{title}</h1>
-      <div class="meta">
-        <time datetime={iso}>{iso} {weekday(date)}</time>
-        {isoUpdated !== iso && <> · 更新于 <time datetime={isoUpdated}>{isoUpdated}</time></>}
-        · 作者 <a href="/about/" rel="author">{SITE.name}</a>
+      <div class="meta-bar">
+        <div class="meta">
+          <time datetime={iso}>{iso} {weekday(date)}</time>
+          {isoUpdated !== iso && <> · 更新于 <time datetime={isoUpdated}>{isoUpdated}</time></>}
+          · 作者 <a href="/about/" rel="author">{SITE.name}</a>
+        </div>
+        <ShareButton url={pageUrl} title={title} />
       </div>
 
       {highlights.length > 0 && (
