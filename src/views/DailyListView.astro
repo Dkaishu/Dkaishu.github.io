@@ -58,7 +58,7 @@ const olderLabel = locale === 'en' ? 'Older' : locale === 'zh-tw' ? '較早的�
                 const mkt = ((item.entry.data as any).market ?? []) as { name: string; change_pct: number }[];
                 const shortTitle = item.title
                   .replace(/^美股日[报報]\s*\d+月\d+日[：:]\s*/, '')
-                  .replace(/^US Market Daily\s*\([^)]+\)[：:]\s*/i, '');
+                  .replace(/^US (?:Stock Market Recap|Market Daily|Equit(?:y|ies) Daily)[^:：]*[：:]\s*/i, '');
                 return (
                   <li>
                     <a href={item.url}>

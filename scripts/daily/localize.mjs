@@ -310,8 +310,11 @@ Rules:
 4. Translate Markdown headings cleanly (e.g. "## 今日盘面" -> "## Market Wrap", "## 个股异动" -> "## Notable Movers", "## 接下来看什么" -> "## Looking Ahead", "## 本周盘面" -> "## Weekly Market Wrap", "## 周度权重异动" -> "## Weekly Notable Movers", "## 下周前瞻" -> "## Week Ahead").
 5. Keep short scannable paragraphs and restrained **bold** highlights on key figures and conclusions.
 6. Use restrained institutional tone: no exclamation marks, no hype, no colloquialisms.
-7. Keep tags concise English market tags (e.g. "S&P 500", "Semiconductors", "Federal Reserve", "AI CapEx").
-8. Keep sources.url 100% unchanged; translate only sources.title to natural English if it is in Chinese.`;
+7. Format the translated title for strong English SEO search intent:
+   - For daily recaps: "US Stock Market Recap (Mon D, YYYY): <Concise Core Theme & Key Tickers>" (e.g. "US Stock Market Recap (Dec 7, 2026): AI CapEx Repricing Hits NVDA & TSLA"). Use the exact year/month/day from date (${data.date}).
+   - For weekly reviews: "US Stock Market Weekly Review (YYYY Www): <Concise Core Theme>" (e.g. "US Stock Market Weekly Review (2026 W49): AI Monetization Pressures, Cybersecurity Leads").
+8. Keep tags concise English market tags (e.g. "S&P 500", "Semiconductors", "Federal Reserve", "AI CapEx").
+9. Keep sources.url 100% unchanged; translate only sources.title to natural English if it is in Chinese.`;
 
   const translated = await callLlmJson('fast', {
     system: systemPrompt,

@@ -229,7 +229,7 @@ if (video.youtube && og) {
               const current = w.url === Astro.url.pathname;
               const shortTitle = w.title
                 .replace(/^美股日[报報]\s*\d+月\d+日[：:]\s*/, '')
-                .replace(/^US Market Daily\s*\([^)]+\)[：:]\s*/i, '');
+                .replace(/^US (?:Stock Market Recap|Market Daily|Equit(?:y|ies) Daily)[^:：]*[：:]\s*/i, '');
               return (
                 <a class={`row${current ? ' is-current' : ''}`} href={w.url} aria-current={current ? 'page' : undefined}>
                   <small>{dateStr(w.date)} {weekday(w.date, locale)}</small>

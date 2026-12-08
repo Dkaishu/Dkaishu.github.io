@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { MIN_ITEMS_TO_INDEX, dateStr, pctClass, pctText } from '../lib/site';
-import { DEFAULT_LOCALE, t, withLocale, type Locale } from '../lib/i18n';
+import { MIN_ITEMS_TO_INDEX, dateStr, numText, pctClass, pctText } from '../lib/site';
+import { DEFAULT_LOCALE, LOCALE_META, t, withLocale, type Locale } from '../lib/i18n';
 
 interface Props {
   ticker: string;
@@ -11,21 +11,123 @@ interface Props {
 }
 const { ticker, name, rows, locale = DEFAULT_LOCALE } = Astro.props;
 const msg = t(locale);
+const meta = LOCALE_META[locale];
 const homeName = locale === 'en' ? 'Home' : locale === 'zh-tw' ? '首頁' : '首页';
 const title = msg.stocks.detailTitle(ticker, name);
-const description = `${msg.stocks.detailDesc(ticker, name)} ${rows[0]?.note ?? ''}`.trim().slice(0, 155);
+const latest = rows[0];
+
+const DRIVERS: Record<Locale, Record<string, string>> = {
+  'zh-cn': { earnings: '财报', news: '消息', technical: '技术面', macro: '宏观' },
+  'zh-tw': { earnings: '財報', news: '消息', technical: '技術面', macro: '宏觀' },
+  en: { earnings: 'Earnings', news: 'News', technical: 'Technical', macro: 'Macro' },
+};
+const driverLabel = (d: string) => DRIVERS[locale][d] ?? d;
+
+// 统计各驱动类型出现次数，提供高信息密度的个股档案概览
+const driverCounts = new Map<string, number>();
+for (const r of rows) {
+  const k = r.driver || 'news';
+  driverCounts.set(k, (driverCounts.get(k) ?? 0) + 1);
+}
+const driverSummary = [...driverCounts]
+  .sort((a, b) => b[1] - a[1])
+  .map(([k, n]) => `${driverLabel(k)} ${n}`)
+  .join(' · ');
+
+const summaryCopy =
+  locale === 'en'
+    ? {
+        tracked: `${rows.length} ${rows.length === 1 ? 'session' : 'sessions'} tracked`,
+        latestClose: 'Latest close',
+        latestMove: 'Latest move',
+        catalysts: 'Catalysts',
+      }
+    : locale === 'zh-tw'
+      ? {
+          tracked: `累計收錄 ${rows.length} 次異動`,
+          latestClose: '最近收盤',
+          latestMove: '最近變動',
+          catalysts: '主要驅動',
+        }
+      : {
+          tracked: `累计收录 ${rows.length} 次异动`,
+          latestClose: '最近收盘',
+          latestMove: '最近变动',
+          catalysts: '主要驱动',
+        };
+
+const description = (
+  locale === 'en'
+    ? `${msg.stocks.detailDesc(ticker, name)} ${rows.length} tracked sessions. Latest (${dateStr(latest.date)}): ${pctText(latest.change_pct)} — ${latest.note}`
+    : `${msg.stocks.detailDesc(ticker, name)}累计 ${rows.length} 次记录，最近（${dateStr(latest.date)} ${pctText(latest.change_pct)}）：${latest.note}`
+)
+  .trim()
+  .slice(0, 160);
+
+const abs = (p: string) => new URL(p, Astro.site).href;
+const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: title,
+    description,
+    url: pageUrl,
+    inLanguage: meta.htmlLang,
+    about: {
+      '@type': 'Corporation',
+      name: name || ticker,
+      tickerSymbol: ticker,
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: homeName, item: abs(withLocale('/', locale)) },
+      { '@type': 'ListItem', position: 2, name: msg.stocks.title, item: abs(withLocale('/stocks/', locale)) },
+      { '@type': 'ListItem', position: 3, name: ticker, item: pageUrl },
+    ],
+  },
+];
 ---
 
-<BaseLayout title={title} description={description} noindex={rows.length < MIN_ITEMS_TO_INDEX} locale={locale}>
+<BaseLayout
+  title={title}
+  description={description}
+  noindex={rows.length < MIN_ITEMS_TO_INDEX}
+  jsonLd={jsonLd}
+  keywords={[ticker, ...(name ? [name] : [])]}
+  locale={locale}
+>
   <nav aria-label="Breadcrumb" class="crumbs">
     <a href={withLocale('/', locale)}>{homeName}</a> / <a href={withLocale('/stocks/', locale)}>{msg.stocks.title}</a>
   </nav>
   <h1 class="page-title">{title}</h1>
+
+  {latest && (
+    <div class="stock-summary">
+      <span>{summaryCopy.tracked}</span>
+      {latest.close !== undefined && (
+        <span>{summaryCopy.latestClose} <strong>${numText(latest.close)}</strong></span>
+      )}
+      <span>
+        {summaryCopy.latestMove} <strong class={`pct ${pctClass(latest.change_pct)}`}>{pctText(latest.change_pct)}</strong> ({dateStr(latest.date)})
+      </span>
+      {driverSummary && <span>{summaryCopy.catalysts}: {driverSummary}</span>}
+    </div>
+  )}
+
   <ul class="item-list">
     {rows.map((r: any) => (
       <li>
         <a href={r.url}>
-          <div class="item-meta">{dateStr(r.date)} · <span class={`pct ${pctClass(r.change_pct)}`}>{pctText(r.change_pct)}</span></div>
+          <div class="item-meta">
+            <time datetime={dateStr(r.date)}>{dateStr(r.date)}</time>
+            <span> · <span class={`pct ${pctClass(r.change_pct)}`}>{pctText(r.change_pct)}</span></span>
+            {r.close !== undefined && <span> · ${numText(r.close)}</span>}
+            {r.driver && <span> · {driverLabel(r.driver)}</span>}
+          </div>
           <p>{r.note}</p>
         </a>
       </li>
