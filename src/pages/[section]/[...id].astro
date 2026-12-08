@@ -2,13 +2,15 @@
 import { render } from 'astro:content';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
 import { getPostSections, getPosts, sectionLabel } from '../../lib/site';
+import { withLocale } from '../../lib/i18n';
 
 export async function getStaticPaths() {
-  const sections = await getPostSections();
-  const groups = await Promise.all(sections.map((s) => getPosts(s)));
+  const locale = 'zh-cn' as const;
+  const sections = await getPostSections(locale);
+  const groups = await Promise.all(sections.map((s) => getPosts(s, locale)));
   return groups.flatMap((items) =>
     items.map((item, i) => ({
-      params: { section: item.section, id: item.id.split('/').slice(1).join('/') },
+      params: { section: item.section, id: item.slug.split('/').slice(1).join('/') },
       props: { item, prev: items[i + 1], next: items[i - 1] },
     })),
   );
@@ -23,9 +25,12 @@ const { Content, headings } = await render(item.entry);
   {...data}
   description={item.summary}
   headings={headings}
-  section={{ name: sectionLabel(item.section), href: `/${item.section}/` }}
+  section={{ name: sectionLabel(item.section, 'zh-cn'), href: withLocale(`/${item.section}/`, 'zh-cn') }}
   prev={prev}
   next={next}
+  canonicalPath={item.canonicalPath}
+  fallback={item.fallback}
+  locale="zh-cn"
   finance={data.risk}
 >
   <Content />

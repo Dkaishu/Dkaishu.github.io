@@ -1,14 +1,4 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getStockRecords } from '../../lib/site';
-
-const stocks = [...(await getStockRecords())].sort((a, b) => a[0].localeCompare(b[0]));
+import StocksIndexView from '../../views/StocksIndexView.astro';
 ---
-
-<BaseLayout title="美股个股索引" description="美股日报提到过的全部个股及其历史异动记录和原因分析。">
-  <h1 class="page-title">个股索引</h1>
-  <p class="page-intro">美股日报提到过的全部个股，点开可以看到历次异动。</p>
-  <div class="chips">
-    {stocks.map(([s, r]) => <a href={`/stocks/${s}/`}>{r.name ? `${r.name} ${s}` : s} ({r.rows.length})</a>)}
-  </div>
-</BaseLayout>
+<StocksIndexView locale="zh-cn" />

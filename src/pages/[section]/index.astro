@@ -1,26 +1,15 @@
 ---
-import { getCollection } from 'astro:content';
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import ItemList from '../../components/ItemList.astro';
-import { NAV, getPosts, getPostSections, getReports, sectionIntro, sectionLabel } from '../../lib/site';
+import SectionView from '../../views/SectionView.astro';
+import { RAW_NAV, getPages, getPostSections } from '../../lib/site';
 
 export async function getStaticPaths() {
-  // 这些网址有自己的页面
-  const pages = (await getCollection('pages')).map((p) => p.id);
-  const reserved = new Set(['daily', 'videos', 'tags', 'stocks', 'search', 'archive', ...pages]);
-  const fromNav = NAV.map((n) => n.href.match(/^\/([^/]+)\/?$/)?.[1]).filter(Boolean) as string[];
-  const sections = new Set(['weekly', ...fromNav, ...(await getPostSections())]);
+  const pages = (await getPages('zh-cn')).map((p) => p.slug);
+  const reserved = new Set(['daily', 'videos', 'tags', 'stocks', 'search', 'archive', 'zh-tw', 'en', ...pages]);
+  const fromNav = RAW_NAV.map((n) => n.slug).filter(Boolean);
+  const sections = new Set(['weekly', ...fromNav, ...(await getPostSections('zh-cn'))]);
   return [...sections].filter((s) => !reserved.has(s)).map((section) => ({ params: { section } }));
 }
 
 const { section } = Astro.params;
-const title = sectionLabel(section);
-const intro = sectionIntro(section);
-const items = section === 'weekly' ? await getReports('weekly') : await getPosts(section);
 ---
-
-<BaseLayout title={title} description={intro || `DK说的${title}栏目。`} noindex={items.length === 0}>
-  <h1 class="page-title">{title}</h1>
-  {intro && <p class="page-intro">{intro}</p>}
-  <ItemList items={items} />
-</BaseLayout>
+<SectionView section={section} locale="zh-cn" />

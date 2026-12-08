@@ -1,0 +1,24 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ItemList from '../components/ItemList.astro';
+import { MIN_ITEMS_TO_INDEX, type Item } from '../lib/site';
+import { DEFAULT_LOCALE, t, type Locale } from '../lib/i18n';
+
+interface Props {
+  tag: string;
+  items: Item[];
+  locale?: Locale;
+}
+const { tag, items, locale = DEFAULT_LOCALE } = Astro.props;
+const msg = t(locale);
+---
+
+<BaseLayout
+  title={msg.tags.detailTitle(tag)}
+  description={msg.tags.detailDesc(tag)}
+  noindex={items.length < MIN_ITEMS_TO_INDEX}
+  locale={locale}
+>
+  <h1 class="page-title">#{tag}</h1>
+  <ItemList items={items} showKind locale={locale} />
+</BaseLayout>

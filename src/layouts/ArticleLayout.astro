@@ -5,6 +5,14 @@ import VideoPlayer from '../components/VideoPlayer.astro';
 import Comments from '../components/Comments.astro';
 import ShareButton from '../components/ShareButton.astro';
 import { SITE, dateStr, getAll, relatedItems, sectionLabel, weekday } from '../lib/site';
+import {
+  DEFAULT_LOCALE,
+  LOCALE_META,
+  stripLocale,
+  t,
+  withLocale,
+  type Locale,
+} from '../lib/i18n';
 
 interface Link { name: string; href: string }
 interface Props {
@@ -28,6 +36,9 @@ interface Props {
   weekLabel?: string;
   finance?: boolean;
   news?: boolean;
+  locale?: Locale;
+  fallback?: boolean;
+  canonicalPath?: string;
 }
 
 const {
@@ -35,18 +46,34 @@ const {
   video = { youtube: '', bilibili: '' }, sources = [], headings = [], section, prev, next,
   showToc = true, weekItems, weekLabel,
   finance = false, news = false,
+  locale = DEFAULT_LOCALE,
+  fallback = false,
+  canonicalPath,
 } = Astro.props;
 
+const msg = t(locale);
+const meta = LOCALE_META[locale];
 const toc = showToc ? headings.filter((h) => h.depth === 2 || h.depth === 3) : [];
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
 const abs = (p: string) => new URL(p, Astro.site).href;
 const og = cover ? abs((await getImage({ src: cover, width: 1200, format: 'jpeg' })).src) : undefined;
 const iso = dateStr(date);
 const isoUpdated = dateStr(updated ?? date);
-const related = relatedItems(await getAll(), Astro.url.pathname);
-const seconds = (t: string) => t.split(':').reduce((sum, n) => sum * 60 + Number(n), 0);
+const related = relatedItems(await getAll(locale), Astro.url.pathname);
+const seconds = (s: string) => s.split(':').reduce((sum, n) => sum * 60 + Number(n), 0);
+const homeHref = withLocale('/', locale);
+const aboutHref = withLocale('/about/', locale);
+const homeName = locale === 'en' ? 'Home' : locale === 'zh-tw' ? '首頁' : '首页';
+const authorLabel = locale === 'en' ? 'By' : '作者';
+const tagsHeading = locale === 'en' ? 'Tickers & Tags' : locale === 'zh-tw' ? '涉及標的與標籤' : '涉及标的与标签';
+const popHint =
+  locale === 'en'
+    ? 'Click row to pin details and view history'
+    : locale === 'zh-tw'
+      ? '點擊該列可固定展開並查看歷期異動'
+      : '点击该行可固定展开并查看历期异动';
 
-const author = { '@type': 'Person', name: SITE.name, url: abs('/about/'), sameAs: SITE.sameAs };
+const author = { '@type': 'Person', name: msg.siteName, url: abs(aboutHref), sameAs: SITE.sameAs };
 const jsonLd: object[] = [
   {
     '@context': 'https://schema.org',
@@ -55,14 +82,14 @@ const jsonLd: object[] = [
     description,
     datePublished: iso,
     dateModified: isoUpdated,
-    inLanguage: 'zh-CN',
+    inLanguage: meta.htmlLang,
     mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
     image: og ? [og] : [abs('/og-default.png')],
     author,
     publisher: {
       '@type': 'Organization',
-      name: SITE.name,
-      url: abs('/'),
+      name: msg.siteName,
+      url: abs(homeHref),
       logo: { '@type': 'ImageObject', url: abs('/logo-512.png'), width: 512, height: 512 },
     },
     articleSection: section.name,
@@ -72,7 +99,7 @@ const jsonLd: object[] = [
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: '首页', item: abs('/') },
+      { '@type': 'ListItem', position: 1, name: homeName, item: abs(homeHref) },
       { '@type': 'ListItem', position: 2, name: section.name, item: abs(section.href) },
       { '@type': 'ListItem', position: 3, name: title, item: pageUrl },
     ],
@@ -89,7 +116,6 @@ if (video.youtube && og) {
     uploadDate: `${iso}T00:00:00+00:00`,
     embedUrl: `https://www.youtube-nocookie.com/embed/${video.youtube}`,
     contentUrl: watch,
-    // 章节信息让搜索结果可以显示“关键时刻”
     hasPart: chapters.map((c, i) => ({
       '@type': 'Clip',
       name: c.title,
@@ -110,39 +136,44 @@ if (video.youtube && og) {
   published={iso}
   modified={isoUpdated}
   keywords={[...tags, ...tickers]}
+  locale={locale}
 >
   <div class="article-grid">
-    <article class="article" data-pagefind-body>
-      <nav aria-label="面包屑" class="crumbs">
-        <a href="/">首页</a> / <a href={section.href}>{section.name}</a>
+    <article class="article" data-pagefind-body data-pop-hint={popHint}>
+      <nav aria-label="Breadcrumb" class="crumbs">
+        <a href={homeHref}>{homeName}</a> / <a href={section.href}>{section.name}</a>
       </nav>
       <h1>{title}</h1>
       <div class="meta-bar">
         <div class="meta">
-          <time datetime={iso}>{iso} {weekday(date)}</time>
-          {isoUpdated !== iso && <> · 更新于 <time datetime={isoUpdated}>{isoUpdated}</time></>}
-          · 作者 <a href="/about/" rel="author">{SITE.name}</a>
+          <time datetime={iso}>{iso} {weekday(date, locale)}</time>
+          {isoUpdated !== iso && <> · {msg.article.updatedAt} <time datetime={isoUpdated}>{isoUpdated}</time></>}
+          · {authorLabel} <a href={aboutHref} rel="author">{msg.siteName}</a>
         </div>
-        <ShareButton url={pageUrl} title={title} />
+        <ShareButton url={pageUrl} title={title} locale={locale} />
       </div>
+
+      {fallback && msg.article.fallbackNotice && (
+        <p class="fallback-notice" role="note">{msg.article.fallbackNotice}</p>
+      )}
 
       {highlights.length > 0 && (
         <section class="summary-box">
-          <h2 class="summary-title" data-pagefind-ignore>今日要点</h2>
+          <h2 class="summary-title" data-pagefind-ignore>{msg.home.highlightsTitle}</h2>
           <p class="lede">{description}</p>
           <ul>{highlights.map((h) => <li>{h}</li>)}</ul>
         </section>
       )}
 
       {(video.youtube || video.bilibili) ? (
-        <VideoPlayer video={video} cover={cover} title={title} chapters={chapters} />
+        <VideoPlayer video={video} cover={cover} title={title} chapters={chapters} locale={locale} />
       ) : cover && (
-        <Image src={cover} alt={`${title} 封面`} widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" class="cover" loading="eager" fetchpriority="high" />
+        <Image src={cover} alt={title} widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" class="cover" loading="eager" fetchpriority="high" />
       )}
 
       {toc.length > 1 && (
         <details class="toc-mobile" data-pagefind-ignore>
-          <summary>本文目录</summary>
+          <summary>{msg.article.toc}</summary>
           {toc.map((h) => <a href={`#${h.slug}`} class={h.depth === 3 ? 'sub' : undefined}>{h.text}</a>)}
         </details>
       )}
@@ -150,25 +181,25 @@ if (video.youtube && og) {
       <div class="prose"><slot /></div>
 
       {finance && (
-        <p class="risk">风险提示：本文仅为个人观点记录，不构成任何投资建议。数据来自公开渠道，可能存在延迟或错误；市场有风险，据此操作风险自负。</p>
+        <p class="risk">{msg.article.riskNotice}</p>
       )}
 
       {(prev || next) && (
-        <nav aria-label="上下篇" class="pager" data-pagefind-ignore>
-          {prev && <a href={prev.url}><small>上一篇</small>{prev.title}</a>}
-          {next && <a href={next.url}><small>下一篇</small>{next.title}</a>}
+        <nav aria-label={msg.article.prevNextAria} class="pager" data-pagefind-ignore>
+          {prev && <a href={prev.url}><small>{msg.article.prevLabel}</small>{prev.title}</a>}
+          {next && <a href={next.url}><small>{msg.article.nextLabel}</small>{next.title}</a>}
         </nav>
       )}
 
-      <Comments />
+      <Comments locale={locale} term={canonicalPath ?? stripLocale(Astro.url.pathname)} />
     </article>
 
     <aside class="side">
       <div class="side-inner">
         {toc.length > 1 && (
           <section class="side-block side-toc">
-            <h2>本文目录</h2>
-            <nav aria-label="本文目录" id="toc-nav">
+            <h2>{msg.article.toc}</h2>
+            <nav aria-label={msg.article.toc} id="toc-nav">
               {toc.map((h) => <a href={`#${h.slug}`} class={h.depth === 3 ? 'sub' : undefined}>{h.text}</a>)}
             </nav>
           </section>
@@ -176,30 +207,32 @@ if (video.youtube && og) {
 
         {(tags.length > 0 || tickers.length > 0) && (
           <section class="side-block">
-            <h2>涉及标的与标签</h2>
+            <h2>{tagsHeading}</h2>
             <div class="chips">
-              {tickers.map((t) => <a class="ticker-chip" href={`/stocks/${t}/`}>{t}</a>)}
-              {tags.map((t) => <a href={`/tags/${t}/`}>#{t}</a>)}
+              {tickers.map((tk) => <a class="ticker-chip" href={withLocale(`/stocks/${tk}/`, locale)}>{tk}</a>)}
+              {tags.map((tg) => <a href={withLocale(`/tags/${tg}/`, locale)}>#{tg}</a>)}
             </div>
           </section>
         )}
 
         {sources.length > 0 && (
           <section class="side-block sources">
-            <h2>参考来源</h2>
+            <h2>{msg.article.sourcesTitle}</h2>
             <ul>{sources.map((s) => <li><a href={s.url} rel="nofollow noopener" target="_blank">{s.title}</a></li>)}</ul>
           </section>
         )}
 
         {weekItems && weekItems.length > 0 ? (
           <section class="side-block week-nav" data-pagefind-ignore>
-            <h2>{weekLabel || '本周目录'}</h2>
+            <h2>{weekLabel || msg.daily.thisWeek}</h2>
             {weekItems.map((w) => {
               const current = w.url === Astro.url.pathname;
-              const shortTitle = w.title.replace(/^美股日报\s*\d+月\d+日[：:]\s*/, '');
+              const shortTitle = w.title
+                .replace(/^美股日[报報]\s*\d+月\d+日[：:]\s*/, '')
+                .replace(/^US Market Daily\s*\([^)]+\)[：:]\s*/i, '');
               return (
                 <a class={`row${current ? ' is-current' : ''}`} href={w.url} aria-current={current ? 'page' : undefined}>
-                  <small>{dateStr(w.date)} {weekday(w.date)}</small>
+                  <small>{dateStr(w.date)} {weekday(w.date, locale)}</small>
                   {shortTitle}
                 </a>
               );
@@ -207,9 +240,9 @@ if (video.youtube && og) {
           </section>
         ) : related.length > 0 && (
           <section class="side-block related" data-pagefind-ignore>
-            <h2>相关阅读</h2>
+            <h2>{msg.article.relatedTitle}</h2>
             {related.map((r) => (
-              <a class="row" href={r.url}><small>{dateStr(r.date)} · {sectionLabel(r.section)}</small>{r.title}</a>
+              <a class="row" href={r.url}><small>{dateStr(r.date)} · {sectionLabel(r.section, locale)}</small>{r.title}</a>
             ))}
           </section>
         )}
@@ -238,6 +271,8 @@ if (video.youtube && og) {
 
     // 个股异动交互图：pointer-events:none 零遮挡悬浮预览 + GPU translate3d 零卡顿 + 点击单行展开
     (() => {
+      const articleEl = document.querySelector('article.article');
+      const popHint = articleEl?.dataset.popHint || '点击该行可固定展开并查看历期异动';
       document.querySelectorAll('[data-movers-viz]').forEach((viz) => {
         const rowsWrap = viz.querySelector('.movers-rows');
         const rows = [...viz.querySelectorAll('[data-mover-idx]')];
@@ -251,6 +286,10 @@ if (video.youtube && og) {
         const popMore = viz.querySelector('[data-pop-more]');
         const toggle = viz.querySelector('[data-movers-toggle]');
         const filters = [...viz.querySelectorAll('[data-filter]')];
+        const expandLabel = viz.dataset.expandLabel || '展开全部';
+        const collapseLabel = viz.dataset.collapseLabel || '收起全部';
+        const closeLabel = viz.dataset.closeLabel || '收盘';
+        const d5Label = viz.dataset.d5Label || '近5日';
 
         let activeRow = null;
         const isTouch = () => window.matchMedia('(hover: none), (max-width: 640px)').matches;
@@ -280,8 +319,8 @@ if (video.youtube && og) {
           if (popPct) { popPct.textContent = pct; popPct.className = `pct pct-pill ${dir}`; }
           if (popSub) {
             const parts = [];
-            if (close) parts.push(`收盘 ${close}`);
-            if (pct5d) parts.push(`近5日 <span class="pct ${dir5d}">${pct5d}</span>`);
+            if (close) parts.push(`${closeLabel} ${close}`);
+            if (pct5d) parts.push(`${d5Label} <span class="pct ${dir5d}">${pct5d}</span>`);
             if (parts.length) {
               popSub.innerHTML = parts.join(' · ');
               popSub.hidden = false;
@@ -290,10 +329,9 @@ if (video.youtube && og) {
             }
           }
           if (popNote) popNote.textContent = note;
-          if (popMore) popMore.textContent = '点击该行可固定展开并查看历期异动';
+          if (popMore) popMore.textContent = popHint;
 
           pop.hidden = false;
-          // 纯 offsetTop 计算 + GPU translate3d 定位，避免反复重排与抖动
           const rowTop = row.offsetTop;
           const rowBottom = rowTop + row.offsetHeight;
           const popHeight = pop.offsetHeight || 140;
@@ -349,7 +387,7 @@ if (video.youtube && og) {
             rows.forEach((r) => { r.classList.remove('is-open'); r.setAttribute('aria-expanded', 'false'); });
             const expanded = viz.classList.toggle('is-expanded');
             toggle.setAttribute('aria-expanded', String(expanded));
-            toggle.textContent = expanded ? '收起为图表' : '展开全部';
+            toggle.textContent = expanded ? collapseLabel : expandLabel;
           });
         }
       });

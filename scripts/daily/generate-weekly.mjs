@@ -13,6 +13,7 @@ import { ROOT, fetchJson, loadEnv, toEtDate } from './http.mjs';
 import { WATCHLIST } from './fetch-market.mjs';
 import { tavilySearch } from './fetch-news.mjs';
 import { callLlmJson } from './llm.mjs';
+import { writeLocalizedReports } from './localize.mjs';
 
 loadEnv();
 
@@ -403,6 +404,8 @@ ${sources.length ? `sources:${list(sources)}\n` : ''}---`;
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, markdown, 'utf8');
   console.log(`[weekly] 已生成周报: ${outPath}（${market.length} 指数 / ${sectors.length} 板块 / ${movers.length} 异动股）`);
+
+  await writeLocalizedReports({ zhPath: outPath, zhMarkdown: markdown, force });
 }
 
 main().catch((err) => {

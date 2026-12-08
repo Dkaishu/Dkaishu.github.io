@@ -1,0 +1,142 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  dateStr,
+  groupByWeek,
+  pctClass,
+  pctText,
+  sectionIntro,
+  sectionLabel,
+  weekday,
+  type Item,
+} from '../lib/site';
+import { DEFAULT_LOCALE, t, type Locale } from '../lib/i18n';
+
+interface Props {
+  page: {
+    data: Item[];
+    currentPage: number;
+    url: { prev?: string; next?: string };
+  };
+  locale?: Locale;
+}
+const { page, locale = DEFAULT_LOCALE } = Astro.props;
+const msg = t(locale);
+const title = sectionLabel('daily', locale);
+const intro = sectionIntro('daily', locale);
+const pageTitle = page.currentPage > 1 ? msg.daily.pageTitle(page.currentPage) : title;
+const weeks = groupByWeek(page.data, locale);
+const weeksByYear = [...weeks.reduce((m, w) => {
+  const list = m.get(w.year) ?? [];
+  list.push(w);
+  m.set(w.year, list);
+  return m;
+}, new Map<number, typeof weeks>())];
+const emptyText =
+  locale === 'en' ? 'No daily recaps yet.' : locale === 'zh-tw' ? '暫無日報內容。' : '暂无日报内容。';
+const newerLabel = locale === 'en' ? 'Newer' : locale === 'zh-tw' ? '較新的日報' : '较新的日报';
+const olderLabel = locale === 'en' ? 'Older' : locale === 'zh-tw' ? '較早的日報' : '较早的日报';
+---
+
+<BaseLayout title={pageTitle} description={intro || msg.daily.description} locale={locale}>
+  <div class="article-grid">
+    <div class="daily-feed">
+      <h1 class="page-title">{title}</h1>
+      {intro && <p class="page-intro">{intro}</p>}
+
+      {weeks.length === 0 ? (
+        <p class="empty">{emptyText}</p>
+      ) : (
+        weeks.map((w) => (
+          <section class="week-group" id={w.key}>
+            <div class="week-head">
+              <h2>{w.label}</h2>
+              <span class="week-range">{w.range} · {msg.daily.itemCount(w.items.length)}</span>
+            </div>
+            <ul class="item-list">
+              {w.items.map((item) => {
+                const mkt = ((item.entry.data as any).market ?? []) as { name: string; change_pct: number }[];
+                const shortTitle = item.title
+                  .replace(/^美股日[报報]\s*\d+月\d+日[：:]\s*/, '')
+                  .replace(/^US Market Daily\s*\([^)]+\)[：:]\s*/i, '');
+                return (
+                  <li>
+                    <a href={item.url}>
+                      <div class="item-head-row">
+                        <div class="item-meta">
+                          <time datetime={dateStr(item.date)}>{dateStr(item.date)}</time>
+                          <span> {weekday(item.date, locale)}</span>
+                        </div>
+                        {mkt.length > 0 && (
+                          <div class="item-indices">
+                            {mkt.slice(0, 3).map((m) => (
+                              <span>{m.name} <span class={`pct ${pctClass(m.change_pct)}`}>{pctText(m.change_pct)}</span></span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div class="item-title">{shortTitle}</div>
+                      {item.summary && <p>{item.summary}</p>}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
+      )}
+
+      {(page.url.prev || page.url.next) && (
+        <nav aria-label="Pagination" class="pager">
+          {page.url.prev && <a href={page.url.prev}><small>{msg.daily.prevPage}</small>{newerLabel}</a>}
+          {page.url.next && <a href={page.url.next}><small>{msg.daily.nextPage}</small>{olderLabel}</a>}
+        </nav>
+      )}
+    </div>
+
+    {weeks.length > 0 && (
+      <aside class="side">
+        <div class="side-inner">
+          <section class="side-block week-index">
+            <h2>{msg.daily.weekIndex}</h2>
+            <nav aria-label={msg.daily.weekIndex} id="week-index-nav">
+              {weeksByYear.map(([year, list]) => (
+                <div class="week-year-group">
+                  <div class="week-year-label">{year}</div>
+                  {list.map((w) => (
+                    <a class="week-idx-row" href={`#${w.key}`}>
+                      <span class="week-idx-main">
+                        <span class="week-idx-num">{msg.daily.weekShort(w.week)}</span>
+                        <span class="week-idx-range">{w.range}</span>
+                      </span>
+                      <span class="week-idx-count">{msg.daily.itemCount(w.items.length)}</span>
+                    </a>
+                  ))}
+                </div>
+              ))}
+            </nav>
+          </section>
+        </div>
+      </aside>
+    )}
+  </div>
+  <script is:inline>
+    (() => {
+      const links = [...document.querySelectorAll('#week-index-nav a')];
+      if (!links.length || !('IntersectionObserver' in window)) return;
+      const sections = links.map((a) => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+      const setActive = (id) => {
+        links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#${id}`));
+      };
+      const io = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          if (visible.length) setActive(visible[0].target.id);
+        },
+        { rootMargin: '-12% 0px -70% 0px' },
+      );
+      sections.forEach((s) => io.observe(s));
+      if (sections[0]) setActive(sections[0].id);
+    })();
+  </script>
+</BaseLayout>

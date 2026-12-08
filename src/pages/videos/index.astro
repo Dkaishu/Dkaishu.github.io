@@ -1,15 +1,4 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import ItemList from '../../components/ItemList.astro';
-import { getAll, hasVideo, sectionIntro, sectionLabel } from '../../lib/site';
-
-const items = (await getAll()).filter(hasVideo);
-const title = sectionLabel('videos');
-const intro = sectionIntro('videos');
+import VideosView from '../../views/VideosView.astro';
 ---
-
-<BaseLayout title={title} description={intro || 'DK说的 YouTube 与 B 站视频。'} noindex={items.length === 0}>
-  <h1 class="page-title">{title}</h1>
-  {intro && <p class="page-intro">{intro}</p>}
-  <ItemList items={items} showKind empty="视频上传后会显示在这里。" />
-</BaseLayout>
+<VideosView locale="zh-cn" />

@@ -1,32 +1,40 @@
 ---
 import { Image } from 'astro:assets';
+import { DEFAULT_LOCALE, type Locale } from '../lib/i18n';
 
 interface Props {
   video: { youtube: string; bilibili: string };
   cover?: any;
   title: string;
   chapters?: { time: string; title: string }[];
+  locale?: Locale;
 }
-const { video, cover, title, chapters = [] } = Astro.props;
+const { video, cover, title, chapters = [], locale = DEFAULT_LOCALE } = Astro.props;
 const seconds = (t: string) => t.split(':').reduce((sum, n) => sum * 60 + Number(n), 0);
 const biliUrl = `https://www.bilibili.com/video/${video.bilibili}/`;
 const ytUrl = `https://www.youtube.com/watch?v=${video.youtube}`;
+const labels =
+  locale === 'en'
+    ? { section: 'Video', play: `Play video: ${title}`, biliAria: `Watch on Bilibili: ${title}`, yt: 'Watch on YouTube', bili: 'Watch on Bilibili' }
+    : locale === 'zh-tw'
+      ? { section: '影片', play: `播放影片：${title}`, biliAria: `到 B 站觀看：${title}`, yt: '在 YouTube 觀看', bili: '在 B 站觀看' }
+      : { section: '视频', play: `播放视频：${title}`, biliAria: `到 B 站观看：${title}`, yt: '在 YouTube 观看', bili: '在 B 站观看' };
 ---
 
-<section class="video" aria-label="视频">
+<section class="video" aria-label={labels.section}>
   {video.youtube ? (
-    <button type="button" class="video-frame" data-youtube={video.youtube} aria-label={`播放视频：${title}`}>
+    <button type="button" class="video-frame" data-youtube={video.youtube} aria-label={labels.play}>
       {cover && <Image src={cover} alt="" widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" loading="eager" fetchpriority="high" />}
       <svg viewBox="0 0 24 24" width="72" height="72" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="rgba(0,0,0,.65)"></circle><path d="M10 7.5v9l7-4.5z" fill="#fff"></path></svg>
     </button>
   ) : cover && (
-    <a class="video-frame" href={biliUrl} aria-label={`到 B 站观看：${title}`}>
+    <a class="video-frame" href={biliUrl} aria-label={labels.biliAria}>
       <Image src={cover} alt="" widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 800px" loading="eager" fetchpriority="high" />
     </a>
   )}
   <div class="video-links">
-    {video.youtube && <a href={ytUrl}>在 YouTube 观看</a>}
-    {video.bilibili && <a href={biliUrl}>在 B 站观看</a>}
+    {video.youtube && <a href={ytUrl}>{labels.yt}</a>}
+    {video.bilibili && <a href={biliUrl}>{labels.bili}</a>}
   </div>
   {chapters.length > 0 && (
     <ol class="chapters">
@@ -42,12 +50,11 @@ const ytUrl = `https://www.youtube.com/watch?v=${video.youtube}`;
 </section>
 
 <script>
-  // 点击后才加载 YouTube，避免拖慢页面；国内打不开时下方仍有 B 站链接
   document.querySelectorAll<HTMLButtonElement>('[data-youtube]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const frame = document.createElement('iframe');
       frame.src = `https://www.youtube-nocookie.com/embed/${btn.dataset.youtube}?autoplay=1`;
-      frame.title = btn.getAttribute('aria-label') ?? '视频';
+      frame.title = btn.getAttribute('aria-label') ?? 'Video';
       frame.allow = 'autoplay; encrypted-media; picture-in-picture';
       frame.allowFullscreen = true;
       frame.className = 'video-frame';

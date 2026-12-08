@@ -1,29 +1,13 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import { MIN_ITEMS_TO_INDEX, dateStr, getStockRecords, pctClass, pctText } from '../../lib/site';
+import StockDetailView from '../../views/StockDetailView.astro';
+import { getStockRecords } from '../../lib/site';
 
 export async function getStaticPaths() {
-  const records = await getStockRecords();
+  const records = await getStockRecords('zh-cn');
   return [...records].map(([ticker, record]) => ({ params: { ticker }, props: record }));
 }
 
 const { ticker } = Astro.params;
 const { name, rows } = Astro.props;
-const label = name ? `${name}（${ticker}）` : ticker;
-const description = `${label}在美股日报中的 ${rows.length} 次异动记录与原因分析。最近一次：${rows[0].note}`.slice(0, 150);
 ---
-
-<BaseLayout title={`${label}股价异动记录`} description={description} noindex={rows.length < MIN_ITEMS_TO_INDEX}>
-  <nav aria-label="面包屑" class="crumbs"><a href="/">首页</a> / <a href="/stocks/">个股索引</a></nav>
-  <h1 class="page-title">{label}异动记录</h1>
-  <ul class="item-list">
-    {rows.map((r: any) => (
-      <li>
-        <a href={r.url}>
-          <div class="item-meta">{dateStr(r.date)} · <span class={`pct ${pctClass(r.change_pct)}`}>{pctText(r.change_pct)}</span></div>
-          <p>{r.note}</p>
-        </a>
-      </li>
-    ))}
-  </ul>
-</BaseLayout>
+<StockDetailView ticker={ticker} name={name} rows={rows} locale="zh-cn" />

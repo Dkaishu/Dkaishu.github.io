@@ -1,19 +1,12 @@
 ---
-import { getCollection, render } from 'astro:content';
-import BaseLayout from '../layouts/BaseLayout.astro';
+import StaticPageView from '../views/StaticPageView.astro';
+import { getPages } from '../lib/site';
 
 export async function getStaticPaths() {
-  const pages = await getCollection('pages');
-  return pages.map((entry) => ({ params: { page: entry.id }, props: { entry } }));
+  const pages = await getPages('zh-cn');
+  return pages.map((p) => ({ params: { page: p.slug }, props: { entry: p.entry, fallback: p.fallback } }));
 }
 
-const { entry } = Astro.props;
-const { Content } = await render(entry);
+const { entry, fallback } = Astro.props;
 ---
-
-<BaseLayout title={entry.data.title} description={entry.data.summary}>
-  <article class="article single">
-    <h1>{entry.data.title}</h1>
-    <div class="prose"><Content /></div>
-  </article>
-</BaseLayout>
+<StaticPageView entry={entry} fallback={fallback} locale="zh-cn" />

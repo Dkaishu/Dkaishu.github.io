@@ -1,0 +1,56 @@
+---
+import { render } from 'astro:content';
+import ArticleLayout from '../../../layouts/ArticleLayout.astro';
+import { getReports, sectionLabel, weekMeta } from '../../../lib/site';
+import { NON_DEFAULT_LOCALES, t, withLocale, type Locale } from '../../../lib/i18n';
+
+export async function getStaticPaths() {
+  const paths = [];
+  for (const lang of NON_DEFAULT_LOCALES) {
+    const items = await getReports('daily', lang);
+    const msg = t(lang);
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const wk = weekMeta(item.date, lang);
+      const weekItems = items
+        .filter((x) => weekMeta(x.date, lang).key === wk.key)
+        .map((x) => ({ url: x.url, title: x.title, date: x.date }));
+      paths.push({
+        params: { lang, id: item.slug },
+        props: {
+          item,
+          prev: items[i + 1],
+          next: items[i - 1],
+          weekItems,
+          weekLabel: lang === 'en' ? `${msg.daily.thisWeek} (${wk.range})` : `${msg.daily.thisWeek}（${wk.range}）`,
+        },
+      });
+    }
+  }
+  return paths;
+}
+
+const lang = Astro.params.lang as Locale;
+const { item, prev, next, weekItems, weekLabel } = Astro.props;
+const data = item.entry.data as any;
+const { Content, headings } = await render(item.entry);
+---
+
+<ArticleLayout
+  {...data}
+  description={item.summary}
+  headings={headings}
+  section={{ name: sectionLabel('daily', lang), href: withLocale('/daily/', lang) }}
+  prev={prev}
+  next={next}
+  showToc={false}
+  weekItems={weekItems}
+  weekLabel={weekLabel}
+  canonicalPath={item.canonicalPath}
+  fallback={item.fallback}
+  locale={lang}
+  finance
+  news
+>
+  <Content />
+</ArticleLayout>

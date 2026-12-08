@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { dateStr, getAll, sectionLabel } from '../lib/site';
+import { DEFAULT_LOCALE, t, type Locale } from '../lib/i18n';
+
+interface Props {
+  locale?: Locale;
+}
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const msg = t(locale);
+const months = new Map<string, Awaited<ReturnType<typeof getAll>>>();
+for (const item of await getAll(locale)) {
+  const key = dateStr(item.date).slice(0, 7);
+  months.set(key, [...(months.get(key) ?? []), item]);
+}
+const formatMonth = (ym: string) => {
+  if (locale === 'en') return ym;
+  return `${ym.replace('-', ' 年 ')} 月`;
+};
+---
+
+<BaseLayout title={msg.archive.title} description={msg.archive.description} locale={locale}>
+  <h1 class="page-title">{msg.archive.title}</h1>
+  {[...months].map(([month, items]) => (
+    <section class="archive-month">
+      <h2>{formatMonth(month)}</h2>
+      {items.map((i) => (
+        <a class="row" href={i.url}><small>{dateStr(i.date)} · {sectionLabel(i.section, locale)}</small>{i.title}</a>
+      ))}
+    </section>
+  ))}
+</BaseLayout>

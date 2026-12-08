@@ -2,11 +2,12 @@
 import { render } from 'astro:content';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
 import { getReports, sectionLabel } from '../../lib/site';
+import { withLocale } from '../../lib/i18n';
 
 export async function getStaticPaths() {
-  const items = await getReports('weekly');
+  const items = await getReports('weekly', 'zh-cn');
   return items.map((item, i) => ({
-    params: { id: item.id },
+    params: { id: item.slug },
     props: { item, prev: items[i + 1], next: items[i - 1] },
   }));
 }
@@ -20,10 +21,13 @@ const { Content, headings } = await render(item.entry);
   {...data}
   description={item.summary}
   headings={headings}
-  section={{ name: sectionLabel('weekly'), href: '/weekly/' }}
+  section={{ name: sectionLabel('weekly', 'zh-cn'), href: withLocale('/weekly/', 'zh-cn') }}
   prev={prev}
   next={next}
   showToc={false}
+  canonicalPath={item.canonicalPath}
+  fallback={item.fallback}
+  locale="zh-cn"
   finance
   news
 >

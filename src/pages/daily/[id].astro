@@ -2,22 +2,25 @@
 import { render } from 'astro:content';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
 import { getReports, sectionLabel, weekMeta } from '../../lib/site';
+import { t, withLocale } from '../../lib/i18n';
 
 export async function getStaticPaths() {
-  const items = await getReports('daily');
+  const locale = 'zh-cn' as const;
+  const items = await getReports('daily', locale);
+  const msg = t(locale);
   return items.map((item, i) => {
-    const wk = weekMeta(item.date);
+    const wk = weekMeta(item.date, locale);
     const weekItems = items
-      .filter((x) => weekMeta(x.date).key === wk.key)
+      .filter((x) => weekMeta(x.date, locale).key === wk.key)
       .map((x) => ({ url: x.url, title: x.title, date: x.date }));
     return {
-      params: { id: item.id },
+      params: { id: item.slug },
       props: {
         item,
         prev: items[i + 1],
         next: items[i - 1],
         weekItems,
-        weekLabel: `本周目录（${wk.range}）`,
+        weekLabel: `${msg.daily.thisWeek}（${wk.range}）`,
       },
     };
   });
@@ -32,12 +35,15 @@ const { Content, headings } = await render(item.entry);
   {...data}
   description={item.summary}
   headings={headings}
-  section={{ name: sectionLabel('daily'), href: '/daily/' }}
+  section={{ name: sectionLabel('daily', 'zh-cn'), href: withLocale('/daily/', 'zh-cn') }}
   prev={prev}
   next={next}
   showToc={false}
   weekItems={weekItems}
   weekLabel={weekLabel}
+  canonicalPath={item.canonicalPath}
+  fallback={item.fallback}
+  locale="zh-cn"
   finance
   news
 >

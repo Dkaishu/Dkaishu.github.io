@@ -1,0 +1,23 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getAll } from '../lib/site';
+import { DEFAULT_LOCALE, t, withLocale, type Locale } from '../lib/i18n';
+
+interface Props {
+  locale?: Locale;
+}
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const msg = t(locale);
+const counts = new Map<string, number>();
+for (const item of await getAll(locale)) {
+  for (const tag of item.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+}
+const tags = [...counts].sort((a, b) => b[1] - a[1]);
+---
+
+<BaseLayout title={msg.tags.title} description={msg.tags.description} locale={locale}>
+  <h1 class="page-title">{msg.tags.title}</h1>
+  <div class="chips">
+    {tags.map(([tag, n]) => <a href={withLocale(`/tags/${tag}/`, locale)}>#{tag} ({n})</a>)}
+  </div>
+</BaseLayout>

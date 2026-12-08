@@ -1,17 +1,27 @@
 ---
 import { SITE } from '../lib/site';
+import { DEFAULT_LOCALE, LOCALE_META, stripLocale, t, type Locale } from '../lib/i18n';
 
+interface Props {
+  locale?: Locale;
+  term?: string;
+}
+
+const { locale = DEFAULT_LOCALE, term } = Astro.props;
+const msg = t(locale);
+const giscusLang = LOCALE_META[locale].giscusLang;
+const discussionTerm = term ?? stripLocale(Astro.url.pathname);
 const { repo, repoId, category, categoryId } = SITE.giscus;
 const enabled = Boolean(repo && repoId && category && categoryId);
 ---
 
 {enabled && (
-  <section class="comments" aria-label="评论" data-pagefind-ignore>
-    <h2>评论</h2>
+  <section class="comments" aria-label={msg.comments.title} data-pagefind-ignore>
+    <h2>{msg.comments.title}</h2>
     <div id="giscus-mount"></div>
     <script
       is:inline
-      define:vars={{ repo, repoId, category, categoryId }}
+      define:vars={{ repo, repoId, category, categoryId, giscusLang, discussionTerm }}
     >
       (() => {
         const mount = document.getElementById('giscus-mount');
@@ -29,17 +39,18 @@ const enabled = Boolean(repo && repoId && category && categoryId);
         s.setAttribute('data-repo-id', repoId);
         s.setAttribute('data-category', category);
         s.setAttribute('data-category-id', categoryId);
-        s.setAttribute('data-mapping', 'pathname');
+        // 统一使用去掉语言前缀的规范路径作为 Discussion key，100% 保留旧评论且三语共用同一讨论区
+        s.setAttribute('data-mapping', 'specific');
+        s.setAttribute('data-term', discussionTerm);
         s.setAttribute('data-strict', '0');
         s.setAttribute('data-reactions-enabled', '1');
         s.setAttribute('data-emit-metadata', '0');
         s.setAttribute('data-input-position', 'top');
         s.setAttribute('data-theme', getTheme());
-        s.setAttribute('data-lang', 'zh-CN');
+        s.setAttribute('data-lang', giscusLang);
         s.setAttribute('data-loading', 'lazy');
         mount.appendChild(s);
 
-        // 切换站点深浅色主题时同步更新 Giscus 主题
         const syncGiscus = () => {
           const iframe = document.querySelector('iframe.giscus-frame');
           if (!iframe?.contentWindow) return;

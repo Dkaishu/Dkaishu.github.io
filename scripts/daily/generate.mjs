@@ -17,6 +17,7 @@ import { fetchNewsBundle } from './fetch-news.mjs';
 import { generateReportContent } from './write-report.mjs';
 import { validateAndAssemble } from './validate.mjs';
 import { renderCover } from './render-cover.mjs';
+import { writeLocalizedReports } from './localize.mjs';
 
 loadEnv();
 
@@ -110,6 +111,9 @@ async function main() {
   console.log(
     `[daily] 已生成日报: ${outPath}（${result.market.length} 指数 / ${result.sectors.length} 板块 / ${result.movers.length} 异动股 / ${result.sources.length} 来源）`,
   );
+
+  // 7. 同步生成繁体中文与英文独立 Markdown 版本
+  await writeLocalizedReports({ zhPath: outPath, zhMarkdown: result.markdown, force: args.force });
 }
 
 main().catch((err) => {

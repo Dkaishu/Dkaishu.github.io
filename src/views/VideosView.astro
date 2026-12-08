@@ -1,0 +1,21 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ItemList from '../components/ItemList.astro';
+import { getAll, hasVideo, sectionIntro, sectionLabel } from '../lib/site';
+import { DEFAULT_LOCALE, t, type Locale } from '../lib/i18n';
+
+interface Props {
+  locale?: Locale;
+}
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const msg = t(locale);
+const items = (await getAll(locale)).filter(hasVideo);
+const title = sectionLabel('videos', locale);
+const intro = sectionIntro('videos', locale);
+---
+
+<BaseLayout title={title} description={intro || msg.videos.description} noindex={items.length === 0} locale={locale}>
+  <h1 class="page-title">{title}</h1>
+  {intro && <p class="page-intro">{intro}</p>}
+  <ItemList items={items} showKind empty={msg.videos.empty} locale={locale} />
+</BaseLayout>

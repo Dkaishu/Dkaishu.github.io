@@ -1,16 +1,25 @@
 ---
 import { dateStr, sectionLabel, type Item } from '../lib/site';
+import { DEFAULT_LOCALE, type Locale } from '../lib/i18n';
 
 interface Props {
   items: Item[];
   showKind?: boolean;
   empty?: string;
+  locale?: Locale;
 }
-const { items, showKind = false, empty = '内容正在整理中，敬请期待。' } = Astro.props;
+const { items, showKind = false, locale = DEFAULT_LOCALE, empty } = Astro.props;
+const emptyText =
+  empty ??
+  (locale === 'en'
+    ? 'Content coming soon.'
+    : locale === 'zh-tw'
+      ? '內容正在整理中，敬請期待。'
+      : '内容正在整理中，敬请期待。');
 ---
 
 {items.length === 0 ? (
-  <p class="empty">{empty}</p>
+  <p class="empty">{emptyText}</p>
 ) : (
   <ul class="item-list">
     {items.map((i) => (
@@ -18,7 +27,7 @@ const { items, showKind = false, empty = '内容正在整理中，敬请期待�
         <a href={i.url}>
           <div class="item-meta">
             <time datetime={dateStr(i.date)}>{dateStr(i.date)}</time>
-            {showKind && <span> · {sectionLabel(i.section)}</span>}
+            {showKind && <span> · {sectionLabel(i.section, locale)}</span>}
           </div>
           <div class="item-title">{i.title}</div>
           {i.summary && <p>{i.summary}</p>}

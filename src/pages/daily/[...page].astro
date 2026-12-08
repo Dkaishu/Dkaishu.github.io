@@ -1,87 +1,11 @@
 ---
 import type { GetStaticPaths } from 'astro';
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import { dateStr, getReports, groupByWeek, pctClass, pctText, sectionIntro, sectionLabel, weekday } from '../../lib/site';
+import DailyListView from '../../views/DailyListView.astro';
+import { getReports } from '../../lib/site';
 
-export const getStaticPaths = (async ({ paginate }) => paginate(await getReports('daily'), { pageSize: 40 })) satisfies GetStaticPaths;
+export const getStaticPaths = (async ({ paginate }) =>
+  paginate(await getReports('daily', 'zh-cn'), { pageSize: 40 })) satisfies GetStaticPaths;
 
 const { page } = Astro.props;
-const title = sectionLabel('daily');
-const intro = sectionIntro('daily');
-const suffix = page.currentPage > 1 ? ` 第 ${page.currentPage} 页` : '';
-const weeks = groupByWeek(page.data);
 ---
-
-<BaseLayout title={`${title}${suffix}`} description={intro || `DK说的${title}。`}>
-  <div class="article-grid">
-    <div class="daily-feed">
-      <h1 class="page-title">{title}</h1>
-      {intro && <p class="page-intro">{intro}</p>}
-
-      {weeks.length === 0 ? (
-        <p class="empty">暂无日报内容。</p>
-      ) : (
-        weeks.map((w) => (
-          <section class="week-group" id={w.key}>
-            <div class="week-head">
-              <h2>{w.label}</h2>
-              <span class="week-range">{w.range} · {w.items.length} 篇</span>
-            </div>
-            <ul class="item-list">
-              {w.items.map((item) => {
-                const mkt = ((item.entry.data as any).market ?? []) as { name: string; change_pct: number }[];
-                const shortTitle = item.title.replace(/^美股日报\s*\d+月\d+日[：:]\s*/, '');
-                return (
-                  <li>
-                    <a href={item.url}>
-                      <div class="item-head-row">
-                        <div class="item-meta">
-                          <time datetime={dateStr(item.date)}>{dateStr(item.date)}</time>
-                          <span> {weekday(item.date)}</span>
-                        </div>
-                        {mkt.length > 0 && (
-                          <div class="item-indices">
-                            {mkt.slice(0, 3).map((m) => (
-                              <span>{m.name} <span class={`pct ${pctClass(m.change_pct)}`}>{pctText(m.change_pct)}</span></span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      <div class="item-title">{shortTitle}</div>
-                      {item.summary && <p>{item.summary}</p>}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))
-      )}
-
-      {(page.url.prev || page.url.next) && (
-        <nav aria-label="分页" class="pager">
-          {page.url.prev && <a href={page.url.prev}><small>上一页</small>较新的日报</a>}
-          {page.url.next && <a href={page.url.next}><small>下一页</small>较早的日报</a>}
-        </nav>
-      )}
-    </div>
-
-    {weeks.length > 0 && (
-      <aside class="side">
-        <div class="side-inner">
-          <section class="side-block side-toc">
-            <h2>周索引</h2>
-            <nav aria-label="按周索引">
-              {weeks.map((w) => (
-                <a href={`#${w.key}`}>
-                  <span>{w.label}</span>
-                  <small class="week-idx-sub">{w.range}（{w.items.length}）</small>
-                </a>
-              ))}
-            </nav>
-          </section>
-        </div>
-      </aside>
-    )}
-  </div>
-</BaseLayout>
+<DailyListView page={page} locale="zh-cn" />

@@ -1,0 +1,21 @@
+---
+import StockDetailView from '../../../views/StockDetailView.astro';
+import { getStockRecords } from '../../../lib/site';
+import { NON_DEFAULT_LOCALES, type Locale } from '../../../lib/i18n';
+
+export async function getStaticPaths() {
+  const paths = [];
+  for (const lang of NON_DEFAULT_LOCALES) {
+    const records = await getStockRecords(lang);
+    for (const [ticker, record] of records) {
+      paths.push({ params: { lang, ticker }, props: record });
+    }
+  }
+  return paths;
+}
+
+const lang = Astro.params.lang as Locale;
+const { ticker } = Astro.params;
+const { name, rows } = Astro.props;
+---
+<StockDetailView ticker={ticker} name={name} rows={rows} locale={lang} />

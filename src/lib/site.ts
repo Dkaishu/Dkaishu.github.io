@@ -1,5 +1,12 @@
 import { getCollection } from 'astro:content';
 import navSource from '../nav.md?raw';
+import {
+  DEFAULT_LOCALE,
+  parseEntryLocale,
+  t,
+  withLocale,
+  type Locale,
+} from './i18n';
 
 export const SITE = {
   name: 'DK说',
@@ -24,27 +31,47 @@ export const SITE = {
 // 内容少于这个数量的标签页和个股页不进索引，避免产生大量薄页面
 export const MIN_ITEMS_TO_INDEX = 2;
 
-// 顶部导航来自 src/nav.md
-export const NAV = [...navSource.matchAll(/^\s*[-*]\s+\[([^\]]+)\]\(([^)\s]+)\)[ \t]*(.*)$/gm)].map((m) => ({
+// 顶部导航基础顺序来自 src/nav.md
+export const RAW_NAV = [...navSource.matchAll(/^\s*[-*]\s+\[([^\]]+)\]\(([^)\s]+)\)[ \t]*(.*)$/gm)].map((m) => ({
   label: m[1].trim(),
   href: m[2],
+  slug: m[2].replace(/^\/|\/$/g, ''),
   intro: m[3].trim(),
 }));
 
-const DEFAULT_LABELS: Record<string, string> = { daily: '美股日报', weekly: '周报', videos: '视频' };
-const navItem = (section: string) => NAV.find((n) => n.href.replace(/^\/|\/$/g, '') === section);
+export const NAV = RAW_NAV;
 
-export const sectionLabel = (section: string) => navItem(section)?.label ?? DEFAULT_LABELS[section] ?? section;
-export const sectionIntro = (section: string) => navItem(section)?.intro ?? '';
+export function getNav(locale: Locale = DEFAULT_LOCALE) {
+  const msg = t(locale);
+  return RAW_NAV.map((item) => ({
+    slug: item.slug,
+    label: msg.navLabels[item.slug] ?? item.label,
+    href: withLocale(item.href, locale),
+    rawHref: item.href,
+    intro: msg.navIntros[item.slug] ?? item.intro,
+  }));
+}
+
+const navItem = (section: string) => RAW_NAV.find((n) => n.slug === section);
+
+export const sectionLabel = (section: string, locale: Locale = DEFAULT_LOCALE) => {
+  const msg = t(locale);
+  return msg.navLabels[section] ?? navItem(section)?.label ?? section;
+};
+
+export const sectionIntro = (section: string, locale: Locale = DEFAULT_LOCALE) => {
+  const msg = t(locale);
+  return msg.navIntros[section] ?? navItem(section)?.intro ?? '';
+};
 
 export const dateStr = (d: Date) => d.toISOString().slice(0, 10);
-export const weekday = (d: Date) => '周' + '日一二三四五六'[d.getUTCDay()];
+export const weekday = (d: Date, locale: Locale = DEFAULT_LOCALE) => t(locale).daily.weekday(d);
 
 // 计算 ISO 周信息（周一为每周第一天，周范围展示周一至周五美股交易周）
-export function weekMeta(d: Date) {
+export function weekMeta(d: Date, locale: Locale = DEFAULT_LOCALE) {
+  const msg = t(locale).daily;
   const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   const dayNum = utc.getUTCDay() || 7; // 1=周一 .. 7=周日
-  // ISO 周所属年份以该周周四所在年份为准
   const thu = new Date(utc);
   thu.setUTCDate(utc.getUTCDate() + 4 - dayNum);
   const year = thu.getUTCFullYear();
@@ -64,15 +91,15 @@ export function weekMeta(d: Date) {
     year,
     week,
     range,
-    label: `${year} 年第 ${week} 周`,
-    shortLabel: `第 ${week} 周 · ${range}`,
+    label: msg.weekFull(year, week),
+    shortLabel: msg.weekRangeLabel(week, range),
   };
 }
 
-export function groupByWeek<T extends { date: Date }>(items: T[]) {
+export function groupByWeek<T extends { date: Date }>(items: T[], locale: Locale = DEFAULT_LOCALE) {
   const map = new Map<string, ReturnType<typeof weekMeta> & { items: T[] }>();
   for (const item of items) {
-    const meta = weekMeta(item.date);
+    const meta = weekMeta(item.date, locale);
     const group = map.get(meta.key) ?? { ...meta, items: [] };
     group.items.push(item);
     map.set(meta.key, group);
@@ -105,11 +132,44 @@ export function excerpt(body = '', max = 120) {
 const newestFirst = <T extends { date: Date }>(list: T[]) =>
   list.sort((a, b) => b.date.getTime() - a.date.getTime());
 
-const toItem = (section: string, url: string, entry: any) => ({
+/** 从包含多语言文件的集合中按 slug 挑选目标语言版本（缺失时优雅回退简体） */
+function pickLocalizedEntries<T extends { id: string }>(entries: T[], locale: Locale) {
+  const bySlug = new Map<string, Partial<Record<Locale, T>>>();
+  for (const e of entries) {
+    const { locale: entryLocale, slug } = parseEntryLocale(e.id);
+    const bucket = bySlug.get(slug) ?? {};
+    bucket[entryLocale] = e;
+    bySlug.set(slug, bucket);
+  }
+
+  const picked: Array<{ slug: string; entry: T; fallback: boolean }> = [];
+  for (const [slug, bucket] of bySlug.entries()) {
+    const exact = bucket[locale];
+    if (exact) {
+      picked.push({ slug, entry: exact, fallback: false });
+    } else if (bucket[DEFAULT_LOCALE]) {
+      picked.push({ slug, entry: bucket[DEFAULT_LOCALE]!, fallback: locale !== DEFAULT_LOCALE });
+    }
+  }
+  return picked;
+}
+
+const toItem = (
+  section: string,
+  slug: string,
+  canonicalPath: string,
+  locale: Locale,
+  entry: any,
+  fallback: boolean,
+) => ({
   section,
+  slug,
+  canonicalPath,
+  locale,
+  fallback,
   entry,
-  id: entry.id as string,
-  url,
+  id: slug,
+  url: withLocale(canonicalPath, locale),
   title: entry.data.title as string,
   date: entry.data.date as Date,
   updated: (entry.data.updated ?? entry.data.date) as Date,
@@ -120,29 +180,47 @@ const toItem = (section: string, url: string, entry: any) => ({
   video: entry.data.video as { youtube: string; bilibili: string },
 });
 
-export async function getReports(kind: 'daily' | 'weekly') {
+export async function getReports(kind: 'daily' | 'weekly', locale: Locale = DEFAULT_LOCALE) {
   const list = await getCollection(kind);
-  return newestFirst(list.map((e) => toItem(kind, `/${kind}/${e.id}/`, e)));
+  const picked = pickLocalizedEntries(list, locale);
+  return newestFirst(
+    picked.map(({ slug, entry, fallback }) =>
+      toItem(kind, slug, `/${kind}/${slug}/`, locale, entry, fallback),
+    ),
+  );
 }
 
-// 手写文章：所在的第一层文件夹就是栏目
-export async function getPosts(section?: string) {
+// 手写文章：所在的第一层栏目文件夹就是 section（支持 zh-tw/<section>/<file> 与 en/<section>/<file>）
+export async function getPosts(section?: string, locale: Locale = DEFAULT_LOCALE) {
   const list = await getCollection('posts', ({ data }) => !data.draft);
-  const items = list.map((e) => toItem(e.id.split('/')[0], `/${e.id}/`, e));
+  const picked = pickLocalizedEntries(list, locale);
+  const items = picked.map(({ slug, entry, fallback }) => {
+    const sec = slug.split('/')[0];
+    return toItem(sec, slug, `/${slug}/`, locale, entry, fallback);
+  });
   return newestFirst(section ? items.filter((i) => i.section === section) : items);
 }
 
-export async function getAll() {
-  const groups = await Promise.all([getReports('daily'), getReports('weekly'), getPosts()]);
+export async function getPages(locale: Locale = DEFAULT_LOCALE) {
+  const list = await getCollection('pages');
+  return pickLocalizedEntries(list, locale);
+}
+
+export async function getAll(locale: Locale = DEFAULT_LOCALE) {
+  const groups = await Promise.all([
+    getReports('daily', locale),
+    getReports('weekly', locale),
+    getPosts(undefined, locale),
+  ]);
   return newestFirst(groups.flat());
 }
 
 // 栏目按导航顺序排列，不在导航里的排在后面
-export async function getPostSections() {
-  const found = [...new Set((await getPosts()).map((p) => p.section))];
+export async function getPostSections(locale: Locale = DEFAULT_LOCALE) {
+  const found = [...new Set((await getPosts(undefined, locale)).map((p) => p.section))];
   const rank = (s: string) => {
-    const i = NAV.findIndex((n) => n === navItem(s));
-    return i === -1 ? NAV.length : i;
+    const i = RAW_NAV.findIndex((n) => n.slug === s);
+    return i === -1 ? RAW_NAV.length : i;
   };
   return found.sort((a, b) => rank(a) - rank(b));
 }
@@ -165,9 +243,9 @@ export function relatedItems(all: Item[], url: string, limit = 4) {
 }
 
 // 个股记录：标题和个股页共用
-export async function getStockRecords() {
+export async function getStockRecords(locale: Locale = DEFAULT_LOCALE) {
   const records = new Map<string, { name: string; rows: any[] }>();
-  for (const d of await getReports('daily')) {
+  for (const d of await getReports('daily', locale)) {
     for (const m of (d.entry.data as any).movers) {
       const record = records.get(m.symbol) ?? { name: '', rows: [] };
       record.name ||= m.name ?? '';

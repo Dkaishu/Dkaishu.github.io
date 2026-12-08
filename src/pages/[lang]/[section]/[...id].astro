@@ -1,0 +1,44 @@
+---
+import { render } from 'astro:content';
+import ArticleLayout from '../../../layouts/ArticleLayout.astro';
+import { getPostSections, getPosts, sectionLabel } from '../../../lib/site';
+import { NON_DEFAULT_LOCALES, withLocale, type Locale } from '../../../lib/i18n';
+
+export async function getStaticPaths() {
+  const paths = [];
+  for (const lang of NON_DEFAULT_LOCALES) {
+    const sections = await getPostSections(lang);
+    const groups = await Promise.all(sections.map((s) => getPosts(s, lang)));
+    for (const items of groups) {
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        paths.push({
+          params: { lang, section: item.section, id: item.slug.split('/').slice(1).join('/') },
+          props: { item, prev: items[i + 1], next: items[i - 1] },
+        });
+      }
+    }
+  }
+  return paths;
+}
+
+const lang = Astro.params.lang as Locale;
+const { item, prev, next } = Astro.props;
+const data = item.entry.data as any;
+const { Content, headings } = await render(item.entry);
+---
+
+<ArticleLayout
+  {...data}
+  description={item.summary}
+  headings={headings}
+  section={{ name: sectionLabel(item.section, lang), href: withLocale(`/${item.section}/`, lang) }}
+  prev={prev}
+  next={next}
+  canonicalPath={item.canonicalPath}
+  fallback={item.fallback}
+  locale={lang}
+  finance={data.risk}
+>
+  <Content />
+</ArticleLayout>

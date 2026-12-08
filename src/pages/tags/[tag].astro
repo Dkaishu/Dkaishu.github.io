@@ -1,10 +1,9 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import ItemList from '../../components/ItemList.astro';
-import { MIN_ITEMS_TO_INDEX, getAll } from '../../lib/site';
+import TagDetailView from '../../views/TagDetailView.astro';
+import { getAll } from '../../lib/site';
 
 export async function getStaticPaths() {
-  const all = await getAll();
+  const all = await getAll('zh-cn');
   const tags = [...new Set(all.flatMap((i) => i.tags))];
   return tags.map((tag) => ({
     params: { tag },
@@ -15,12 +14,4 @@ export async function getStaticPaths() {
 const { tag } = Astro.params;
 const { items } = Astro.props;
 ---
-
-<BaseLayout
-  title={`${tag} 相关内容`}
-  description={`DK说关于${tag}的 ${items.length} 篇内容，最新一篇：${items[0].title}`}
-  noindex={items.length < MIN_ITEMS_TO_INDEX}
->
-  <h1 class="page-title">#{tag}</h1>
-  <ItemList items={items} showKind />
-</BaseLayout>
+<TagDetailView tag={tag} items={items} locale="zh-cn" />

@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getStockRecords } from '../lib/site';
+import { DEFAULT_LOCALE, t, withLocale, type Locale } from '../lib/i18n';
+
+interface Props {
+  locale?: Locale;
+}
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const msg = t(locale);
+const stocks = [...(await getStockRecords(locale))].sort((a, b) => a[0].localeCompare(b[0]));
+---
+
+<BaseLayout title={msg.stocks.title} description={msg.stocks.description} locale={locale}>
+  <h1 class="page-title">{msg.stocks.title}</h1>
+  <p class="page-intro">{msg.stocks.intro}</p>
+  <div class="chips">
+    {stocks.map(([s, r]) => (
+      <a href={withLocale(`/stocks/${s}/`, locale)}>{r.name ? `${r.name} ${s}` : s} ({r.rows.length})</a>
+    ))}
+  </div>
+</BaseLayout>

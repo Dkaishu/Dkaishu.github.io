@@ -1,6 +1,16 @@
 ---
 import '../styles/global.css';
-import { NAV, SITE } from '../lib/site';
+import { SITE, getNav } from '../lib/site';
+import {
+  DEFAULT_LOCALE,
+  LOCALES,
+  LOCALE_META,
+  localeFromPath,
+  stripLocale,
+  t,
+  withLocale,
+  type Locale,
+} from '../lib/i18n';
 
 interface Props {
   title?: string;
@@ -12,23 +22,50 @@ interface Props {
   published?: string;
   modified?: string;
   keywords?: string[];
+  locale?: Locale;
 }
 
+const detectedLocale = Astro.props.locale ?? localeFromPath(Astro.url.pathname);
+const meta = LOCALE_META[detectedLocale];
+const msg = t(detectedLocale);
+const navItems = getNav(detectedLocale);
+
 const {
-  title, description = SITE.description, image, type = 'website', jsonLd = [], noindex = false,
-  published, modified, keywords = [],
+  title,
+  description = msg.description,
+  image,
+  type = 'website',
+  jsonLd = [],
+  noindex = false,
+  published,
+  modified,
+  keywords = [],
 } = Astro.props;
-const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name}：${SITE.tagline}`;
-const canonical = new URL(Astro.url.pathname, Astro.site).href;
+
+const sep = detectedLocale === 'en' ? ' — ' : '：';
+const fullTitle = title ? `${title} | ${msg.siteName}` : `${msg.siteName}${sep}${msg.tagline}`;
 const path = Astro.url.pathname;
-const isHome = path === '/';
+const canonicalPath = stripLocale(path);
+const canonical = new URL(path, Astro.site).href;
+const homeHref = withLocale('/', detectedLocale);
+const isHome = canonicalPath === '/';
 const shareImage = image ?? new URL('/og-default.png', Astro.site).href;
 const { google, bing, baidu } = SITE.verification;
 const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
+const rssHref = withLocale('/rss.xml', detectedLocale);
+const searchIndexUrl = withLocale('/search-index.json', detectedLocale);
+
+const langLinks = LOCALES.map((code) => ({
+  code,
+  meta: LOCALE_META[code],
+  href: withLocale(canonicalPath, code),
+  absUrl: new URL(withLocale(canonicalPath, code), Astro.site).href,
+  active: code === detectedLocale,
+}));
 ---
 
 <!doctype html>
-<html lang="zh-CN">
+<html lang={meta.htmlLang} data-market-color={meta.marketColor}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -44,11 +81,20 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {!noindex && langLinks.map((l) => (
+      <link rel="alternate" hreflang={l.meta.hreflang} href={l.absUrl} />
+    ))}
+    {!noindex && (
+      <link rel="alternate" hreflang="x-default" href={new URL(withLocale(canonicalPath, DEFAULT_LOCALE), Astro.site).href} />
+    )}
     <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'} />
-    <meta property="og:site_name" content={SITE.name} />
-    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:site_name" content={msg.siteName} />
+    <meta property="og:locale" content={meta.ogLocale} />
+    {langLinks.filter((l) => !l.active).map((l) => (
+      <meta property="og:locale:alternate" content={l.meta.ogLocale} />
+    ))}
     <meta property="og:type" content={type} />
-    <meta property="og:title" content={title ?? SITE.name} />
+    <meta property="og:title" content={title ?? msg.siteName} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={shareImage} />
@@ -56,13 +102,13 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
     {modified && <meta property="article:modified_time" content={modified} />}
     {keywords.map((k) => <meta property="article:tag" content={k} />)}
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title ?? SITE.name} />
+    <meta name="twitter:title" content={title ?? msg.siteName} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={shareImage} />
     {google && <meta name="google-site-verification" content={google} />}
     {bing && <meta name="msvalidate.01" content={bing} />}
     {baidu && <meta name="baidu-site-verification" content={baidu} />}
-    <link rel="alternate" type="application/rss+xml" title={SITE.name} href="/rss.xml" />
+    <link rel="alternate" type="application/rss+xml" title={msg.siteName} href={rssHref} />
     <link rel="sitemap" href="/sitemap.xml" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/logo-512.png" />
@@ -76,21 +122,28 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
     )}
   </head>
   <body>
-    <a class="skip" href="#main">跳到正文</a>
+    <a class="skip" href="#main">{msg.skipToContent}</a>
     <header class="site-header" id="site-header">
       <div class="wrap header-row">
         <div class="brand">
-          <a class="logo" href="/">{SITE.name}</a>
-          {isHome ? <h1 class="tagline">{SITE.tagline}</h1> : <div class="tagline">{SITE.tagline}</div>}
+          <a class="logo" href={homeHref}>{msg.siteName}</a>
+          {isHome ? <h1 class="tagline">{msg.tagline}</h1> : <div class="tagline">{msg.tagline}</div>}
         </div>
-        <nav aria-label="主导航" class="main-nav">
-          {NAV.map(({ href, label }) => (
-            <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>{label}</a>
+        <nav aria-label={msg.mainNavAria} class="main-nav">
+          {navItems.map(({ href, rawHref, label }) => (
+            <a href={href} aria-current={canonicalPath.startsWith(rawHref) ? 'page' : undefined}>{label}</a>
           ))}
         </nav>
         <div class="header-actions">
-          <div class="header-search" id="header-search">
-            <button type="button" class="search-trigger" id="search-trigger" aria-label="打开搜索" aria-expanded="false">
+          <div
+            class="header-search"
+            id="header-search"
+            data-index-url={searchIndexUrl}
+            data-empty-prefix={msg.search.emptyPrefix}
+            data-empty-suffix={msg.search.emptySuffix}
+            data-load-error={msg.search.loadError}
+          >
+            <button type="button" class="search-trigger" id="search-trigger" aria-label={msg.search.openAria} aria-expanded="false">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
             </button>
             <div class="search-field" id="search-field">
@@ -98,9 +151,9 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
               <input
                 id="header-search-input"
                 type="search"
-                placeholder="搜索"
+                placeholder={msg.search.placeholder}
                 autocomplete="off"
-                aria-label="全站搜索"
+                aria-label={msg.search.ariaLabel}
                 aria-expanded="false"
                 aria-controls="header-search-panel"
               />
@@ -108,9 +161,36 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
             </div>
             <div class="search-dropdown" id="header-search-panel" hidden></div>
           </div>
-          <button type="button" class="theme-toggle" id="theme-toggle" aria-label="切换夜间模式" aria-pressed="false">
+
+          <div class="lang-switcher" id="lang-switcher">
+            <button
+              type="button"
+              class="lang-btn"
+              id="lang-trigger"
+              aria-label={msg.langSwitcher.ariaLabel}
+              aria-expanded="false"
+              aria-haspopup="true"
+            >
+              <span>{meta.shortLabel}</span>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="lang-menu" id="lang-menu" role="menu" hidden>
+              {langLinks.map((l) => (
+                <a
+                  href={l.href}
+                  role="menuitem"
+                  hreflang={l.meta.hreflang}
+                  data-lang-choice={l.code}
+                  class={l.active ? 'is-active' : undefined}
+                  aria-current={l.active ? 'true' : undefined}
+                >{l.meta.label}</a>
+              ))}
+            </div>
+          </div>
+
+          <button type="button" class="theme-toggle" id="theme-toggle" aria-label={msg.theme.toggleAria} aria-pressed="false">
             <svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
-            <svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+            <svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
           </button>
         </div>
       </div>
@@ -119,15 +199,15 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
     <main id="main" class="wrap main"><slot /></main>
     <footer class="site-footer">
       <div class="wrap footer-row">
-        <nav aria-label="页脚" class="footer-nav">
-          <a href="/rss.xml">RSS</a>
-          <a href="/archive/">全部文章</a>
-          <a href="/stocks/">个股索引</a>
-          <a href="/tags/">标签</a>
+        <nav aria-label={msg.footerNavAria} class="footer-nav">
+          <a href={rssHref}>{msg.footer.rss}</a>
+          <a href={withLocale('/archive/', detectedLocale)}>{msg.footer.archive}</a>
+          <a href={withLocale('/stocks/', detectedLocale)}>{msg.footer.stocks}</a>
+          <a href={withLocale('/tags/', detectedLocale)}>{msg.footer.tags}</a>
           <a href={SITE.github} rel="me">GitHub</a>
-          <a href="/disclaimer/">免责声明</a>
+          <a href={withLocale('/disclaimer/', detectedLocale)}>{msg.footer.disclaimer}</a>
         </nav>
-        <span class="footer-note">本站内容仅为个人观点记录，不构成任何投资建议。</span>
+        <span class="footer-note">{msg.footerNote}</span>
       </div>
     </footer>
     <script is:inline>
@@ -156,12 +236,52 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
           onScroll();
         }
 
+        // 手机端横向滚动导航栏：页面加载时自动把当前激活 Tab 保持在可视区域内
+        const nav = document.querySelector('.main-nav');
+        const activeTab = nav?.querySelector('a[aria-current="page"]');
+        if (nav && activeTab && nav.scrollWidth > nav.clientWidth) {
+          const left = activeTab.offsetLeft - (nav.clientWidth - activeTab.offsetWidth) / 2;
+          nav.scrollLeft = Math.max(0, left);
+        }
+
+        // 语言切换菜单
+        const langBox = document.getElementById('lang-switcher');
+        const langBtn = document.getElementById('lang-trigger');
+        const langMenu = document.getElementById('lang-menu');
+        if (langBox && langBtn && langMenu) {
+          const closeLang = () => {
+            langMenu.hidden = true;
+            langBtn.setAttribute('aria-expanded', 'false');
+          };
+          langBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const open = langMenu.hidden;
+            langMenu.hidden = !open;
+            langBtn.setAttribute('aria-expanded', String(open));
+          });
+          langMenu.querySelectorAll('[data-lang-choice]').forEach((a) => {
+            a.addEventListener('click', () => {
+              try { localStorage.setItem('lang', a.dataset.langChoice); } catch {}
+            });
+          });
+          document.addEventListener('click', (e) => {
+            if (!langBox.contains(e.target)) closeLang();
+          });
+          document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeLang();
+          });
+        }
+
         // 顶部搜索（桌面端内联输入框，手机端点击图标按钮展开搜索层）
         const box = document.getElementById('header-search');
         const trigger = document.getElementById('search-trigger');
         const input = document.getElementById('header-search-input');
         const panel = document.getElementById('header-search-panel');
         if (box && input && panel) {
+          const indexUrl = box.dataset.indexUrl || '/search-index.json';
+          const emptyPrefix = box.dataset.emptyPrefix || '未找到与“';
+          const emptySuffix = box.dataset.emptySuffix || '”相关的内容';
+          const loadError = box.dataset.loadError || '搜索加载失败';
           let docs = null;
           let loading = null;
           let activeIdx = -1;
@@ -169,7 +289,7 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
 
           const loadIndex = async () => {
             if (docs) return docs;
-            if (!loading) loading = fetch('/search-index.json').then((r) => r.json());
+            if (!loading) loading = fetch(indexUrl).then((r) => r.json());
             docs = await loading;
             return docs;
           };
@@ -256,7 +376,7 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
 
               activeIdx = -1;
               if (!matched.length) {
-                panel.innerHTML = `<div class="sd-empty">未找到与“${esc(q)}”相关的内容</div>`;
+                panel.innerHTML = `<div class="sd-empty">${esc(emptyPrefix)}${esc(q)}${esc(emptySuffix)}</div>`;
               } else {
                 panel.innerHTML = matched
                   .map(({ doc }) => `<a class="sd-item" href="${esc(doc.url)}">
@@ -269,7 +389,7 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
               panel.hidden = false;
               input.setAttribute('aria-expanded', 'true');
             } catch {
-              panel.innerHTML = '<div class="sd-empty">搜索加载失败</div>';
+              panel.innerHTML = `<div class="sd-empty">${esc(loadError)}</div>`;
               panel.hidden = false;
             }
           };

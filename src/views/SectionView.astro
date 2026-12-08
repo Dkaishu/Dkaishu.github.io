@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ItemList from '../components/ItemList.astro';
+import { getPosts, getReports, sectionIntro, sectionLabel } from '../lib/site';
+import { DEFAULT_LOCALE, t, type Locale } from '../lib/i18n';
+
+interface Props {
+  section: string;
+  locale?: Locale;
+}
+const { section, locale = DEFAULT_LOCALE } = Astro.props;
+const msg = t(locale);
+const title = sectionLabel(section, locale);
+const intro = sectionIntro(section, locale);
+const items = section === 'weekly' ? await getReports('weekly', locale) : await getPosts(section, locale);
+---
+
+<BaseLayout title={title} description={intro || `${msg.siteName} - ${title}`} noindex={items.length === 0} locale={locale}>
+  <h1 class="page-title">{title}</h1>
+  {intro && <p class="page-intro">{intro}</p>}
+  <ItemList items={items} locale={locale} />
+</BaseLayout>
