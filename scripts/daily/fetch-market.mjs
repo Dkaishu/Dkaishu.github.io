@@ -34,6 +34,13 @@ const SECTOR_ETFS = [
   { symbol: 'XLP', name: '必需消费' },
 ];
 
+// 一线热门权重股（美股七巨头 + 核心AI芯片/软件/热门中概）：显著波动时给予更高筛选权重
+const MEGA_POPULAR = new Set([
+  'AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA',
+  'AVGO', 'AMD', 'TSM', 'ORCL', 'PLTR', 'NFLX', 'MU', 'INTC',
+  'ASML', 'ARM', 'CRWD', 'PANW', 'BABA', 'PDD', 'COIN', 'MSTR', 'LLY',
+]);
+
 // 精选大市值/高关注度美股观察池（附准确中文名，避免缺失或误译）
 export const WATCHLIST = {
   // 科技巨头与AI软件
@@ -303,9 +310,22 @@ export async function fetchMarketData(day, spxChart) {
       const idx = chart.bars.findIndex((b) => b.date === day);
       const bar5d = idx >= 5 ? chart.bars[idx - 5] : null;
       const change5d = bar5d ? round2(((bar.close - bar5d.close) / bar5d.close) * 100) : null;
+      const absPct = Math.abs(bar.change_pct);
+      // 3 档热度加权：热门权重股涨跌 >=1.5% 给 2.2x 权重，观察池龙头 >=2.0% 给 1.4x，冷门 Screener 股 1.0x
+      let tier = 'screener';
+      let weight = 1.0;
+      if (MEGA_POPULAR.has(sym)) {
+        tier = 'hot';
+        weight = absPct >= 1.5 ? 2.2 : 1.0;
+      } else if (WATCHLIST[sym]) {
+        tier = 'core';
+        weight = absPct >= 2.0 ? 1.4 : 1.0;
+      }
       quotes.push({
         symbol: sym,
         name: WATCHLIST[sym] ?? cleanCompanyName(chart.shortName ?? ''),
+        tier,
+        score: round2(absPct * weight),
         close: bar.close,
         change_pct: bar.change_pct,
         change_5d_pct: change5d,
@@ -316,8 +336,8 @@ export async function fetchMarketData(day, spxChart) {
     }
   }
 
-  // 按绝对涨跌幅排序，优先保留涨跌幅 >= 1.5% 的显著异动股，取前 18 只作为候选
-  quotes.sort((a, b) => Math.abs(b.change_pct) - Math.abs(a.change_pct));
+  // 按「热度权重 × 绝对涨跌幅」综合得分排序，取前 18 只作为候选（优先覆盖热门权重股）
+  quotes.sort((a, b) => b.score - a.score || Math.abs(b.change_pct) - Math.abs(a.change_pct));
   const candidates = quotes.slice(0, 18);
 
   console.log(

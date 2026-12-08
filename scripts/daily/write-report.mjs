@@ -5,6 +5,7 @@ const SYSTEM_EDITOR = `你是「DK说」的美股复盘策划，面向每天盯�
 核心要求：
 1. 严禁编造任何未在输入数据中出现的价格、涨跌幅、财报数字或新闻。
 2. 异动股精选 7–10 只真正有硬催化（财报数字、指引变动、融资/并购、做空报告、大事件）的标的，剔除没故事的噪音波动。
+   - **优先热门权重股**：candidates 中标记为 tier="hot" 的一线热门股（如科技巨头、核心AI芯片/软件、热门中概）只要有明确催化，应优先入选；tier="screener" 的冷门股除非有重大财报或行业风向标意义，否则尽量少选（最多 1–2 只）。
 3. 不再单独拆“热点深挖”栏目，而是提炼 1–2 个决定今天大盘走向的核心驱动问题，给出精准英文检索词用于补充纵深背景，直接融入「大盘复盘」正文写透。
 4. 只返回严格合法的 JSON 对象。`;
 
@@ -33,6 +34,7 @@ function formatFactsForPlan(marketData, newsBundle) {
   const compactCandidates = candidates.map((c) => ({
     symbol: c.symbol,
     name: c.name,
+    tier: c.tier ?? 'core',
     close: c.close,
     change_pct: c.change_pct,
     change_5d_pct: c.change_5d_pct,
