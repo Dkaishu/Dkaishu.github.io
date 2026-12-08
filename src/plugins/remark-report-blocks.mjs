@@ -222,11 +222,6 @@ function sectors(rows = [], inDashboard = false) {
       </div>
     </div>
     <div class="treemap" role="img" aria-label="标普500十一大板块涨跌热力图">${tiles}</div>
-    <div class="tm-legend" aria-hidden="true">
-      <span>-3%+</span>
-      <span class="tm-scale"></span>
-      <span>+3%+</span>
-    </div>
   </div>`;
 }
 

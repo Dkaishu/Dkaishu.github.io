@@ -644,36 +644,40 @@ h1, h2, h3 { line-height: 1.3; letter-spacing: -0.015em; }
 .movers a:hover { text-decoration: underline; }
 .movers th small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); white-space: nowrap; margin-top: 2px; }
 
-/* 板块 Treemap 热力图（Finviz 风格） */
+/* 板块 Treemap 热力图（Finviz 风格，色块贴边满铺） */
 .sector-card {
   margin: 18px 0 24px;
-  padding: 10px 14px 8px;
-  background: var(--soft);
-  border: 1px solid var(--line-2);
+  padding: 0;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
+  overflow: hidden;
 }
 .sector-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
+  gap: 10px;
+  padding: 6px 12px;
+  margin: 0;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line-2);
 }
 .sector-card h3 {
   font-family: var(--sans);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--ink);
   margin: 0 !important;
-  letter-spacing: 0.01em;
+  line-height: 1.4;
 }
-.sector-sub { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 6px; }
-.sector-breadth { display: flex; align-items: center; gap: 10px; }
-.sector-stat { font-size: 12.5px; font-family: var(--mono); font-weight: 600; color: var(--muted); }
+.sector-sub { font-weight: 400; font-size: 11.5px; color: var(--muted); margin-left: 4px; }
+.sector-breadth { display: flex; align-items: center; gap: 8px; }
+.sector-stat { font-size: 12px; font-family: var(--mono); font-weight: 600; color: var(--muted); }
 .breadth-bar {
   display: block;
-  width: 68px;
-  height: 6px;
+  width: 60px;
+  height: 5px;
   background: var(--down);
   border-radius: 999px;
   overflow: hidden;
@@ -684,8 +688,6 @@ h1, h2, h3 { line-height: 1.3; letter-spacing: -0.015em; }
   position: relative;
   width: 100%;
   height: 350px;
-  border-radius: 6px;
-  overflow: hidden;
   background: var(--bg);
 }
 .tm-tile {
