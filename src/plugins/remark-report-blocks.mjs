@@ -269,6 +269,10 @@ function movers(rows = []) {
           : '';
       const dir5d = r.change_5d_pct !== undefined ? dir(r.change_5d_pct) : 'flat';
 
+      const closeCell = closeStr || pct5dStr
+        ? `<div class="mover-nums">${closeStr ? `<span class="mover-close">${esc(closeStr)}</span>` : ''}${pct5dStr ? `<span class="mover-5d">5日 <span class="pct ${dir5d}">${esc(pct5dStr)}</span></span>` : ''}</div>`
+        : '<div class="mover-nums"></div>';
+
       return `<div class="mover-item" role="button" tabindex="0" aria-expanded="false" data-mover-idx="${idx}" data-symbol="${sym}" data-name="${name}" data-close="${esc(closeStr)}" data-pct="${esc(pctStr)}" data-dir="${direction}" data-pct5d="${esc(pct5dStr)}" data-dir5d="${dir5d}" data-driver="${dKey}" data-driver-label="${dLabel}" data-href="/stocks/${sym}/">
         <div class="mover-label">
           <span class="mover-chev" aria-hidden="true">▸</span>
@@ -282,6 +286,8 @@ function movers(rows = []) {
           <div class="mover-half right">${direction === 'up' ? `<span class="mover-bar up" style="width:${w}%"></span>` : ''}</div>
         </div>
         <div class="mover-pct">${pct(r.change_pct, true)}</div>
+        ${closeCell}
+        <div class="mover-brief">${note}</div>
         <div class="mover-note-inline">
           ${closeStr || pct5dStr ? `<div class="mover-inline-meta">${closeStr ? `收盘 ${esc(closeStr)}` : ''}${closeStr && pct5dStr ? ' · ' : ''}${pct5dStr ? `近5日 <span class="pct ${dir5d}">${esc(pct5dStr)}</span>` : ''}</div>` : ''}
           <p>${note}</p>
