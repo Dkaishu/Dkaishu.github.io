@@ -3,8 +3,8 @@ import navSource from '../nav.md?raw';
 
 export const SITE = {
   name: 'DK说',
-  tagline: '美股复盘、视频笔记与技术实践',
-  description: 'DK说：每个交易日更新美股日报，同时记录投资心得与软件工程开发实践。',
+  tagline: '美股复盘、投资思考与技术实践',
+  description: 'DK说：每个交易日更新美股日报，同时记录投资思考与软件工程开发实践。',
   github: 'https://github.com/Dkaishu',
   // 你的其他公开主页（YouTube、B 站等），帮助搜索引擎确认作者身份
   sameAs: ['https://github.com/Dkaishu'],
