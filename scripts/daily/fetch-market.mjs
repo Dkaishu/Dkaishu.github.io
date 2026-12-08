@@ -96,11 +96,15 @@ async function fetchYahooChart(symbol, range = '10d') {
       if (!result?.timestamp?.length) throw new Error('无K线数据');
       const closes = result.indicators?.quote?.[0]?.close ?? [];
       const volumes = result.indicators?.quote?.[0]?.volume ?? [];
+      const isUtcAsset = symbol.endsWith('-USD');
       const bars = [];
       for (let i = 0; i < result.timestamp.length; i++) {
         const close = closes[i];
         if (close == null || Number.isNaN(close)) continue;
-        const date = toEtDate(result.timestamp[i]);
+        // 加密资产（BTC-USD）按 UTC 00:00 切日线，转成美东时间会提前一天导致 06:30 跑任务时漏掉当日
+        const date = isUtcAsset
+          ? new Date(result.timestamp[i] * 1000).toISOString().slice(0, 10)
+          : toEtDate(result.timestamp[i]);
         // 同一交易日可能同时出现盘中最新点，保留最后一条
         if (bars.length && bars[bars.length - 1].date === date) {
           bars[bars.length - 1] = { date, close, volume: volumes[i] ?? 0 };
@@ -122,10 +126,23 @@ async function fetchYahooChart(symbol, range = '10d') {
 }
 
 /**
- * 从 K 线中提取指定交易日的收盘价与涨跌幅
+ * 从 K 线中提取指定交易日的收盘价与涨跌幅；
+ * 当 allowNearest=true 时（用于 BTC-USD 等 Yahoo 偶发某日 close=null 的 24h 资产），
+ * 若精确日期缺失则自动回退到最近一根有效 K 线。
  */
-function pickBarForDay(chart, targetDay) {
-  const idx = chart.bars.findIndex((b) => b.date === targetDay);
+function pickBarForDay(chart, targetDay, { allowNearest = false } = {}) {
+  let idx = chart.bars.findIndex((b) => b.date === targetDay);
+  if (idx === -1 && allowNearest && chart.bars.length >= 2) {
+    // 取最后一个 <= targetDay 的有效点；若最新点刚好是 targetDay+1（UTC 跨日）也允许使用
+    const lastIdx = chart.bars.length - 1;
+    const diffDays = (Date.parse(`${chart.bars[lastIdx].date}T00:00:00Z`) - Date.parse(`${targetDay}T00:00:00Z`)) / 86400000;
+    if (Math.abs(diffDays) <= 1) idx = lastIdx;
+    else {
+      for (let i = lastIdx; i >= 1; i--) {
+        if (chart.bars[i].date <= targetDay) { idx = i; break; }
+      }
+    }
+  }
   if (idx === -1) return null;
   const cur = chart.bars[idx];
   const prev = idx > 0 ? chart.bars[idx - 1] : null;
@@ -236,7 +253,7 @@ export async function fetchMarketData(day, spxChart) {
   for (const item of MACRO_ASSETS) {
     try {
       const chart = await fetchYahooChart(item.symbol, '1mo');
-      const bar = pickBarForDay(chart, day);
+      const bar = pickBarForDay(chart, day, { allowNearest: item.symbol.endsWith('-USD') });
       if (bar) {
         if (item.symbol === '^TNX') {
           const changeBp = Math.round((bar.close - bar.prev_close) * 100);

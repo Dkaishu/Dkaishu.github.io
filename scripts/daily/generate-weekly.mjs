@@ -76,11 +76,14 @@ async function fetchChart1Mo(symbol) {
   const result = json?.chart?.result?.[0];
   if (!result?.timestamp?.length) throw new Error(`无K线数据: ${symbol}`);
   const closes = result.indicators?.quote?.[0]?.close ?? [];
+  const isUtcAsset = symbol.endsWith('-USD');
   const bars = [];
   for (let i = 0; i < result.timestamp.length; i++) {
     const close = closes[i];
     if (close == null || Number.isNaN(close)) continue;
-    const date = toEtDate(result.timestamp[i]);
+    const date = isUtcAsset
+      ? new Date(result.timestamp[i] * 1000).toISOString().slice(0, 10)
+      : toEtDate(result.timestamp[i]);
     if (bars.length && bars[bars.length - 1].date === date) bars[bars.length - 1] = { date, close };
     else bars.push({ date, close });
   }
