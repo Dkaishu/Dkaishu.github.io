@@ -12,26 +12,11 @@ export const SITE = {
   verification: { google: 'WfB06dncZyfdQfzS7zG_VaiU4aT_8s4BgICMzSUiBOI', bing: '', baidu: '' },
   // 轻量访问统计（Cloudflare Web Analytics，免费零 Cookie）：填入 token 即自动启用
   analytics: { cloudflareToken: '917641e80b964c699b78bcdfec834b64' },
-  // 评论区（Giscus，基于 GitHub Discussions）：前往 https://giscus.app/zh-CN 获取 repoId 与 categoryId 后填入即启用
-  //<script src="https://giscus.app/client.js"
-  //         data-repo="Dkaishu/Dkaishu.github.io"
-  //         data-repo-id="R_kgDOViIRrw"
-  //         data-category="General"
-  //         data-category-id="DIC_kwDOViIRr84DM7hp"
-  //         data-mapping="pathname"
-  //         data-strict="0"
-  //         data-reactions-enabled="1"
-  //         data-emit-metadata="0"
-  //         data-input-position="bottom"
-  //         data-theme="preferred_color_scheme"
-  //         data-lang="zh-CN"
-  //         crossorigin="anonymous"
-  //         async>
-  // </script>
+  // 评论区（Giscus，基于 GitHub Discussions）
   giscus: {
     repo: 'Dkaishu/Dkaishu.github.io',
     repoId: 'R_kgDOViIRrw',
-    category: 'Announcements',
+    category: 'General',
     categoryId: 'DIC_kwDOViIRr84DM7hp',
   },
 };
