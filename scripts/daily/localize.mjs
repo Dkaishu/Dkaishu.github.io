@@ -313,7 +313,7 @@ Rules:
 7. Keep tags concise English market tags (e.g. "S&P 500", "Semiconductors", "Federal Reserve", "AI CapEx").
 8. Keep sources.url 100% unchanged; translate only sources.title to natural English if it is in Chinese.`;
 
-  const translated = await callLlmJson('smart', {
+  const translated = await callLlmJson('fast', {
     system: systemPrompt,
     user: JSON.stringify(payload),
     temperature: 0.2,
