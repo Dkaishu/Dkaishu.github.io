@@ -1,0 +1,59 @@
+---
+import { SITE } from '../lib/site';
+
+const { repo, repoId, category, categoryId } = SITE.giscus;
+const enabled = Boolean(repo && repoId && category && categoryId);
+---
+
+{enabled && (
+  <section class="comments" aria-label="评论" data-pagefind-ignore>
+    <h2>评论</h2>
+    <div id="giscus-mount"></div>
+    <script
+      is:inline
+      define:vars={{ repo, repoId, category, categoryId }}
+    >
+      (() => {
+        const mount = document.getElementById('giscus-mount');
+        if (!mount) return;
+        const getTheme = () => {
+          const t = document.documentElement.dataset.theme;
+          if (t === 'dark' || t === 'light') return t;
+          return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        };
+        const s = document.createElement('script');
+        s.src = 'https://giscus.app/client.js';
+        s.async = true;
+        s.crossOrigin = 'anonymous';
+        s.setAttribute('data-repo', repo);
+        s.setAttribute('data-repo-id', repoId);
+        s.setAttribute('data-category', category);
+        s.setAttribute('data-category-id', categoryId);
+        s.setAttribute('data-mapping', 'pathname');
+        s.setAttribute('data-strict', '0');
+        s.setAttribute('data-reactions-enabled', '1');
+        s.setAttribute('data-emit-metadata', '0');
+        s.setAttribute('data-input-position', 'top');
+        s.setAttribute('data-theme', getTheme());
+        s.setAttribute('data-lang', 'zh-CN');
+        s.setAttribute('data-loading', 'lazy');
+        mount.appendChild(s);
+
+        // 切换站点深浅色主题时同步更新 Giscus 主题
+        const syncGiscus = () => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe?.contentWindow) return;
+          iframe.contentWindow.postMessage(
+            { giscus: { setConfig: { theme: getTheme() } } },
+            'https://giscus.app',
+          );
+        };
+        new MutationObserver(syncGiscus).observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-theme'],
+        });
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncGiscus);
+      })();
+    </script>
+  </section>
+)}

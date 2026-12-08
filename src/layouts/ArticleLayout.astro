@@ -2,6 +2,7 @@
 import { getImage, Image } from 'astro:assets';
 import BaseLayout from './BaseLayout.astro';
 import VideoPlayer from '../components/VideoPlayer.astro';
+import Comments from '../components/Comments.astro';
 import { SITE, dateStr, getAll, relatedItems, sectionLabel, weekday } from '../lib/site';
 
 interface Link { name: string; href: string }
@@ -21,6 +22,9 @@ interface Props {
   section: Link;
   prev?: { url: string; title: string };
   next?: { url: string; title: string };
+  showToc?: boolean;
+  weekItems?: { url: string; title: string; date: Date }[];
+  weekLabel?: string;
   finance?: boolean;
   news?: boolean;
 }
@@ -28,10 +32,11 @@ interface Props {
 const {
   title, description, date, updated, cover, tags = [], tickers = [], highlights = [], chapters = [],
   video = { youtube: '', bilibili: '' }, sources = [], headings = [], section, prev, next,
+  showToc = true, weekItems, weekLabel,
   finance = false, news = false,
 } = Astro.props;
 
-const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const toc = showToc ? headings.filter((h) => h.depth === 2 || h.depth === 3) : [];
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
 const abs = (p: string) => new URL(p, Astro.site).href;
 const og = cover ? abs((await getImage({ src: cover, width: 1200, format: 'jpeg' })).src) : undefined;
@@ -140,31 +145,8 @@ if (video.youtube && og) {
 
       <div class="prose"><slot /></div>
 
-      {sources.length > 0 && (
-        <section class="sources">
-          <h2>参考来源</h2>
-          <ul>{sources.map((s) => <li><a href={s.url} rel="nofollow noopener">{s.title}</a></li>)}</ul>
-        </section>
-      )}
-
-      {(tags.length > 0 || tickers.length > 0) && (
-        <div class="chips">
-          {tickers.map((t) => <a href={`/stocks/${t}/`}>{t}</a>)}
-          {tags.map((t) => <a href={`/tags/${t}/`}>#{t}</a>)}
-        </div>
-      )}
-
       {finance && (
         <p class="risk">风险提示：本文仅为个人观点记录，不构成任何投资建议。数据来自公开渠道，可能存在延迟或错误；市场有风险，据此操作风险自负。</p>
-      )}
-
-      {related.length > 0 && (
-        <section class="related" data-pagefind-ignore>
-          <h2>相关阅读</h2>
-          {related.map((r) => (
-            <a class="row" href={r.url}><small>{dateStr(r.date)} · {sectionLabel(r.section)}</small>{r.title}</a>
-          ))}
-        </section>
       )}
 
       {(prev || next) && (
@@ -173,15 +155,200 @@ if (video.youtube && og) {
           {next && <a href={next.url}><small>下一篇</small>{next.title}</a>}
         </nav>
       )}
+
+      <Comments />
     </article>
 
-    {toc.length > 1 && (
-      <aside class="side">
-        <div class="side-inner">
-          <h2>本文目录</h2>
-          {toc.map((h) => <a href={`#${h.slug}`} class={h.depth === 3 ? 'sub' : undefined}>{h.text}</a>)}
-        </div>
-      </aside>
-    )}
+    <aside class="side">
+      <div class="side-inner">
+        {toc.length > 1 && (
+          <section class="side-block side-toc">
+            <h2>本文目录</h2>
+            <nav aria-label="本文目录" id="toc-nav">
+              {toc.map((h) => <a href={`#${h.slug}`} class={h.depth === 3 ? 'sub' : undefined}>{h.text}</a>)}
+            </nav>
+          </section>
+        )}
+
+        {(tags.length > 0 || tickers.length > 0) && (
+          <section class="side-block">
+            <h2>涉及标的与标签</h2>
+            <div class="chips">
+              {tickers.map((t) => <a class="ticker-chip" href={`/stocks/${t}/`}>{t}</a>)}
+              {tags.map((t) => <a href={`/tags/${t}/`}>#{t}</a>)}
+            </div>
+          </section>
+        )}
+
+        {sources.length > 0 && (
+          <section class="side-block sources">
+            <h2>参考来源</h2>
+            <ul>{sources.map((s) => <li><a href={s.url} rel="nofollow noopener" target="_blank">{s.title}</a></li>)}</ul>
+          </section>
+        )}
+
+        {weekItems && weekItems.length > 0 ? (
+          <section class="side-block week-nav" data-pagefind-ignore>
+            <h2>{weekLabel || '本周目录'}</h2>
+            {weekItems.map((w) => {
+              const current = w.url === Astro.url.pathname;
+              const shortTitle = w.title.replace(/^美股日报\s*\d+月\d+日[：:]\s*/, '');
+              return (
+                <a class={`row${current ? ' is-current' : ''}`} href={w.url} aria-current={current ? 'page' : undefined}>
+                  <small>{dateStr(w.date)} {weekday(w.date)}</small>
+                  {shortTitle}
+                </a>
+              );
+            })}
+          </section>
+        ) : related.length > 0 && (
+          <section class="side-block related" data-pagefind-ignore>
+            <h2>相关阅读</h2>
+            {related.map((r) => (
+              <a class="row" href={r.url}><small>{dateStr(r.date)} · {sectionLabel(r.section)}</small>{r.title}</a>
+            ))}
+          </section>
+        )}
+      </div>
+    </aside>
   </div>
+  <script is:inline>
+    (() => {
+      const links = [...document.querySelectorAll('#toc-nav a')];
+      if (!links.length || !('IntersectionObserver' in window)) return;
+      const map = new Map(links.map((a) => [a.getAttribute('href')?.slice(1), a]));
+      const headings = [...map.keys()].map((id) => id && document.getElementById(id)).filter(Boolean);
+      const setActive = (id) => {
+        links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#${id}`));
+      };
+      const io = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          if (visible.length) setActive(visible[0].target.id);
+        },
+        { rootMargin: '-12% 0px -70% 0px' },
+      );
+      headings.forEach((h) => io.observe(h));
+      if (headings[0]) setActive(headings[0].id);
+    })();
+
+    // 个股异动交互图：pointer-events:none 零遮挡悬浮预览 + GPU translate3d 零卡顿 + 点击单行展开
+    (() => {
+      document.querySelectorAll('[data-movers-viz]').forEach((viz) => {
+        const rowsWrap = viz.querySelector('.movers-rows');
+        const rows = [...viz.querySelectorAll('[data-mover-idx]')];
+        const pop = viz.querySelector('[data-mover-popover]');
+        const popLink = viz.querySelector('[data-pop-link]');
+        const popName = viz.querySelector('[data-pop-name]');
+        const popDriver = viz.querySelector('[data-pop-driver]');
+        const popPct = viz.querySelector('[data-pop-pct]');
+        const popSub = viz.querySelector('[data-pop-sub]');
+        const popNote = viz.querySelector('[data-pop-note]');
+        const popMore = viz.querySelector('[data-pop-more]');
+        const toggle = viz.querySelector('[data-movers-toggle]');
+        const filters = [...viz.querySelectorAll('[data-filter]')];
+
+        let activeRow = null;
+        const isTouch = () => window.matchMedia('(hover: none), (max-width: 640px)').matches;
+
+        const hidePopover = () => {
+          if (!pop) return;
+          if (activeRow) activeRow.classList.remove('is-hovered');
+          activeRow = null;
+          pop.hidden = true;
+        };
+
+        const showPopover = (row) => {
+          if (!pop || viz.classList.contains('is-expanded') || row.classList.contains('is-open') || isTouch()) {
+            hidePopover();
+            return;
+          }
+          if (activeRow === row && !pop.hidden) return;
+          if (activeRow) activeRow.classList.remove('is-hovered');
+          activeRow = row;
+          row.classList.add('is-hovered');
+
+          const { symbol, name, close, pct, dir, pct5d, dir5d, driver, driverLabel, href } = row.dataset;
+          const note = row.querySelector('.mover-note-inline p')?.textContent ?? '';
+          if (popLink) { popLink.textContent = symbol; popLink.setAttribute('href', href); }
+          if (popName) popName.textContent = name || '';
+          if (popDriver) { popDriver.textContent = driverLabel; popDriver.className = `driver-badge ${driver}`; }
+          if (popPct) { popPct.textContent = pct; popPct.className = `pct pct-pill ${dir}`; }
+          if (popSub) {
+            const parts = [];
+            if (close) parts.push(`收盘 ${close}`);
+            if (pct5d) parts.push(`近5日 <span class="pct ${dir5d}">${pct5d}</span>`);
+            if (parts.length) {
+              popSub.innerHTML = parts.join(' · ');
+              popSub.hidden = false;
+            } else {
+              popSub.hidden = true;
+            }
+          }
+          if (popNote) popNote.textContent = note;
+          if (popMore) popMore.textContent = '点击该行可固定展开并查看历期异动';
+
+          pop.hidden = false;
+          // 纯 offsetTop 计算 + GPU translate3d 定位，避免反复重排与抖动
+          const rowTop = row.offsetTop;
+          const rowBottom = rowTop + row.offsetHeight;
+          const popHeight = pop.offsetHeight || 140;
+          const rect = row.getBoundingClientRect();
+          const spaceBelow = window.innerHeight - rect.bottom;
+          const y = spaceBelow < popHeight + 20 && rect.top > popHeight + 20
+            ? Math.max(8, rowTop - popHeight - 8)
+            : rowBottom + 6;
+          pop.style.transform = `translate3d(0, ${y}px, 0)`;
+        };
+
+        const toggleRow = (row) => {
+          if (viz.classList.contains('is-expanded')) return;
+          const opened = row.classList.toggle('is-open');
+          row.setAttribute('aria-expanded', String(opened));
+          if (opened) hidePopover();
+        };
+
+        if (rowsWrap) {
+          rowsWrap.addEventListener('mouseleave', hidePopover);
+        }
+
+        rows.forEach((row) => {
+          row.addEventListener('mouseenter', () => showPopover(row));
+          row.addEventListener('focus', () => showPopover(row));
+          row.addEventListener('blur', hidePopover);
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('a')) return;
+            toggleRow(row);
+          });
+          row.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              toggleRow(row);
+            }
+          });
+        });
+
+        filters.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const f = btn.dataset.filter;
+            filters.forEach((b) => b.classList.toggle('is-active', b === btn));
+            hidePopover();
+            rows.forEach((r) => {
+              r.hidden = f !== 'all' && r.dataset.driver !== f;
+            });
+          });
+        });
+
+        if (toggle) {
+          toggle.addEventListener('click', () => {
+            hidePopover();
+            rows.forEach((r) => { r.classList.remove('is-open'); r.setAttribute('aria-expanded', 'false'); });
+            const expanded = viz.classList.toggle('is-expanded');
+            toggle.setAttribute('aria-expanded', String(expanded));
+            toggle.textContent = expanded ? '收起为图表' : '展开全部';
+          });
+        }
+      });
+    })();
+  </script>
 </BaseLayout>

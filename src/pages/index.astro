@@ -1,5 +1,4 @@
 ---
-import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE, dateStr, weekday, getAll, getPostSections, getPosts, getReports, hasVideo, numText, pctText, pctClass, sectionLabel } from '../lib/site';
 
@@ -10,7 +9,10 @@ const latest = dailies[0];
 const data = latest?.entry.data as any;
 const topMovers = [...(data?.movers ?? [])]
   .sort((a, b) => Math.abs(b.change_pct) - Math.abs(a.change_pct))
-  .slice(0, 5);
+  .slice(0, 6);
+const sectorList = [...(data?.sectors ?? [])];
+const topSectors = sectorList.slice(0, 3);
+const bottomSectors = sectorList.slice(-3).reverse();
 const videos = all.filter(hasVideo).slice(0, 3);
 const columns = await Promise.all(
   sections.map(async (s) => ({ title: sectionLabel(s), href: `/${s}/`, items: (await getPosts(s)).slice(0, 4) })),
@@ -33,7 +35,7 @@ const jsonLd = [{
         {data.market.map((m: any) => (
           <div>
             <span class="ticker-name">{m.name}</span>
-            <span class="ticker-value">{numText(m.close)} <span class={`pct ${pctClass(m.change_pct)}`}>{pctText(m.change_pct)}</span></span>
+            <span class="ticker-value">{numText(m.close)} <span class={`pct pct-pill ${pctClass(m.change_pct)}`}>{pctText(m.change_pct)}</span></span>
           </div>
         ))}
         <div class="ticker-date">{dateStr(latest.date)} 收盘</div>
@@ -52,20 +54,40 @@ const jsonLd = [{
       </article>
 
       <aside class="lead-side">
-        {latest.cover && (
-          <a href={latest.url} class="lead-cover" tabindex="-1" aria-hidden="true">
-            <Image src={latest.cover} alt="" widths={[400, 800]} sizes="(max-width: 860px) 100vw, 360px" loading="eager" />
-          </a>
-        )}
         {topMovers.length > 0 && (
           <>
-            <h2>今日异动</h2>
+            <h2 style="margin-top:0">今日异动 Top {topMovers.length}</h2>
             {topMovers.map((m) => (
               <a class="mover" href={`/stocks/${m.symbol}/`}>
                 <span>{m.symbol}</span>
-                <span class={`pct ${pctClass(m.change_pct)}`}>{pctText(m.change_pct)}</span>
+                <span class={`pct pct-pill ${pctClass(m.change_pct)}`}>{pctText(m.change_pct)}</span>
               </a>
             ))}
+          </>
+        )}
+        {topSectors.length > 0 && bottomSectors.length > 0 && (
+          <>
+            <h2>板块冷暖</h2>
+            <div class="side-sectors">
+              <div class="side-sector-col">
+                <small>领涨板块</small>
+                {topSectors.map((s: any) => (
+                  <div class="side-sector-row">
+                    <span>{s.name}</span>
+                    <span class={`pct ${pctClass(s.change_pct)}`}>{pctText(s.change_pct)}</span>
+                  </div>
+                ))}
+              </div>
+              <div class="side-sector-col">
+                <small>领跌板块</small>
+                {bottomSectors.map((s: any) => (
+                  <div class="side-sector-row">
+                    <span>{s.name}</span>
+                    <span class={`pct ${pctClass(s.change_pct)}`}>{pctText(s.change_pct)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </>
         )}
       </aside>

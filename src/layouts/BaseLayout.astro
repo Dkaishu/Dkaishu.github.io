@@ -67,12 +67,19 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/logo-512.png" />
     {jsonLd.map((o) => <script type="application/ld+json" set:html={toJson(o)} />)}
+    {SITE.analytics.cloudflareToken && (
+      <script
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={JSON.stringify({ token: SITE.analytics.cloudflareToken })}
+      />
+    )}
   </head>
   <body>
     <a class="skip" href="#main">跳到正文</a>
-    <header class="site-header">
+    <header class="site-header" id="site-header">
       <div class="wrap header-row">
-        <div>
+        <div class="brand">
           <a class="logo" href="/">{SITE.name}</a>
           {isHome ? <h1 class="tagline">{SITE.tagline}</h1> : <div class="tagline">{SITE.tagline}</div>}
         </div>
@@ -80,10 +87,23 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
           {NAV.map(({ href, label }) => (
             <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>{label}</a>
           ))}
-          <a href="/search/" class="accent">搜索</a>
+          <div class="header-search" id="header-search">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+            <input
+              id="header-search-input"
+              type="search"
+              placeholder="搜索"
+              autocomplete="off"
+              aria-label="全站搜索"
+              aria-expanded="false"
+              aria-controls="header-search-panel"
+            />
+            <kbd class="search-kbd" aria-hidden="true">/</kbd>
+            <div class="search-dropdown" id="header-search-panel" hidden></div>
+          </div>
           <button type="button" class="theme-toggle" id="theme-toggle" aria-label="切换夜间模式" aria-pressed="false">
-            <svg class="sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
-            <svg class="moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+            <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+            <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
           </button>
         </nav>
       </div>
@@ -91,7 +111,7 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
     <slot name="top" />
     <main id="main" class="wrap main"><slot /></main>
     <footer class="site-footer">
-      <div class="wrap">
+      <div class="wrap footer-row">
         <nav aria-label="页脚" class="footer-nav">
           <a href="/rss.xml">RSS</a>
           <a href="/archive/">全部文章</a>
@@ -100,13 +120,14 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
           <a href={SITE.github} rel="me">GitHub</a>
           <a href="/disclaimer/">免责声明</a>
         </nav>
-        本站内容仅为个人观点记录，不构成任何投资建议。
+        <span class="footer-note">本站内容仅为个人观点记录，不构成任何投资建议。</span>
       </div>
     </footer>
     <script is:inline>
       (() => {
         const root = document.documentElement;
         const btn = document.getElementById('theme-toggle');
+        const header = document.getElementById('site-header');
         const system = matchMedia('(prefers-color-scheme: dark)');
         const isDark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : system.matches);
         const sync = () => {
@@ -121,6 +142,150 @@ const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
         });
         system.addEventListener('change', sync);
         sync();
+
+        if (header) {
+          const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 12);
+          window.addEventListener('scroll', onScroll, { passive: true });
+          onScroll();
+        }
+
+        // 顶部内联搜索框（支持 / 或 Ctrl+K 唤起，↑↓ 选择，Enter 跳转，Esc 关闭）
+        const box = document.getElementById('header-search');
+        const input = document.getElementById('header-search-input');
+        const panel = document.getElementById('header-search-panel');
+        if (box && input && panel) {
+          let docs = null;
+          let loading = null;
+          let activeIdx = -1;
+          const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+          const loadIndex = async () => {
+            if (docs) return docs;
+            if (!loading) loading = fetch('/search-index.json').then((r) => r.json());
+            docs = await loading;
+            return docs;
+          };
+
+          const highlight = (text, terms) => {
+            let out = esc(text || '');
+            for (const t of terms) {
+              if (!t) continue;
+              out = out.replace(new RegExp(`(${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'), '<mark>$1</mark>');
+            }
+            return out;
+          };
+
+          const snippet = (doc, terms) => {
+            const lb = doc.body.toLowerCase();
+            let pos = -1;
+            for (const t of terms) {
+              const i = lb.indexOf(t);
+              if (i !== -1 && (pos === -1 || i < pos)) pos = i;
+            }
+            if (pos === -1) return highlight(doc.summary, terms);
+            const start = Math.max(0, pos - 28);
+            const end = Math.min(doc.body.length, pos + 72);
+            return (start > 0 ? '…' : '') + highlight(doc.body.slice(start, end), terms) + (end < doc.body.length ? '…' : '');
+          };
+
+          const close = () => {
+            panel.hidden = true;
+            input.setAttribute('aria-expanded', 'false');
+            activeIdx = -1;
+          };
+
+          const syncActive = () => {
+            const items = panel.querySelectorAll('a.sd-item');
+            items.forEach((el, idx) => el.classList.toggle('is-active', idx === activeIdx));
+            if (activeIdx >= 0 && items[activeIdx]) items[activeIdx].scrollIntoView({ block: 'nearest' });
+          };
+
+          const search = async () => {
+            const q = input.value.trim();
+            if (!q) { close(); return; }
+            try {
+              const list = await loadIndex();
+              const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+              const matched = list
+                .map((doc) => {
+                  const titleL = doc.title.toLowerCase();
+                  const summaryL = doc.summary.toLowerCase();
+                  const tickersL = doc.tickers.map((x) => x.toLowerCase());
+                  const tagsL = doc.tags.map((x) => x.toLowerCase());
+                  const bodyL = doc.body.toLowerCase();
+                  const allText = `${titleL} ${summaryL} ${tickersL.join(' ')} ${tagsL.join(' ')} ${bodyL}`;
+                  if (!terms.every((t) => allText.includes(t))) return null;
+                  let score = 0;
+                  for (const t of terms) {
+                    if (tickersL.includes(t)) score += 30;
+                    if (titleL.includes(t)) score += 20;
+                    if (tagsL.some((tg) => tg.includes(t))) score += 12;
+                    if (summaryL.includes(t)) score += 8;
+                    if (bodyL.includes(t)) score += 3;
+                  }
+                  return { doc, score };
+                })
+                .filter(Boolean)
+                .sort((a, b) => b.score - a.score || b.doc.date.localeCompare(a.doc.date))
+                .slice(0, 8);
+
+              activeIdx = -1;
+              if (!matched.length) {
+                panel.innerHTML = `<div class="sd-empty">未找到与“${esc(q)}”相关的内容</div>`;
+              } else {
+                panel.innerHTML = matched
+                  .map(({ doc }) => `<a class="sd-item" href="${esc(doc.url)}">
+                    <div class="sd-meta">${esc(doc.date)} · ${esc(doc.sectionLabel)}</div>
+                    <div class="sd-title">${highlight(doc.title, terms)}</div>
+                    <div class="sd-snip">${snippet(doc, terms)}</div>
+                  </a>`)
+                  .join('');
+              }
+              panel.hidden = false;
+              input.setAttribute('aria-expanded', 'true');
+            } catch {
+              panel.innerHTML = '<div class="sd-empty">搜索加载失败</div>';
+              panel.hidden = false;
+            }
+          };
+
+          let timer = null;
+          input.addEventListener('focus', () => {
+            loadIndex().catch(() => {});
+            if (input.value.trim()) search();
+          });
+          input.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(search, 100);
+          });
+          input.addEventListener('keydown', (e) => {
+            const items = panel.querySelectorAll('a.sd-item');
+            if (e.key === 'Escape') { close(); input.blur(); }
+            else if (e.key === 'ArrowDown' && items.length) {
+              e.preventDefault();
+              activeIdx = (activeIdx + 1) % items.length;
+              syncActive();
+            } else if (e.key === 'ArrowUp' && items.length) {
+              e.preventDefault();
+              activeIdx = (activeIdx - 1 + items.length) % items.length;
+              syncActive();
+            } else if (e.key === 'Enter' && items.length) {
+              e.preventDefault();
+              const target = activeIdx >= 0 ? items[activeIdx] : items[0];
+              if (target) location.href = target.getAttribute('href');
+            }
+          });
+          document.addEventListener('click', (e) => {
+            if (!box.contains(e.target)) close();
+          });
+          document.addEventListener('keydown', (e) => {
+            if ((e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+              e.preventDefault();
+              input.focus();
+              input.select();
+            }
+          });
+        }
       })();
     </script>
   </body>

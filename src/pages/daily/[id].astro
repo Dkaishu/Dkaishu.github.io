@@ -1,17 +1,29 @@
 ---
 import { render } from 'astro:content';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
-import { getReports, sectionLabel } from '../../lib/site';
+import { getReports, sectionLabel, weekMeta } from '../../lib/site';
 
 export async function getStaticPaths() {
   const items = await getReports('daily');
-  return items.map((item, i) => ({
-    params: { id: item.id },
-    props: { item, prev: items[i + 1], next: items[i - 1] },
-  }));
+  return items.map((item, i) => {
+    const wk = weekMeta(item.date);
+    const weekItems = items
+      .filter((x) => weekMeta(x.date).key === wk.key)
+      .map((x) => ({ url: x.url, title: x.title, date: x.date }));
+    return {
+      params: { id: item.id },
+      props: {
+        item,
+        prev: items[i + 1],
+        next: items[i - 1],
+        weekItems,
+        weekLabel: `本周目录（${wk.range}）`,
+      },
+    };
+  });
 }
 
-const { item, prev, next } = Astro.props;
+const { item, prev, next, weekItems, weekLabel } = Astro.props;
 const data = item.entry.data as any;
 const { Content, headings } = await render(item.entry);
 ---
@@ -23,6 +35,9 @@ const { Content, headings } = await render(item.entry);
   section={{ name: sectionLabel('daily'), href: '/daily/' }}
   prev={prev}
   next={next}
+  showToc={false}
+  weekItems={weekItems}
+  weekLabel={weekLabel}
   finance
   news
 >

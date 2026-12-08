@@ -4,12 +4,36 @@ import navSource from '../nav.md?raw';
 export const SITE = {
   name: 'DK说',
   tagline: '美股复盘、视频笔记与技术实践',
-  description: 'DK说：每个交易日更新美股日报，同时记录投资心得与 Claude Code 等技术实践。',
+  description: 'DK说：每个交易日更新美股日报，同时记录投资心得与软件工程开发实践。',
   github: 'https://github.com/Dkaishu',
   // 你的其他公开主页（YouTube、B 站等），帮助搜索引擎确认作者身份
   sameAs: ['https://github.com/Dkaishu'],
   // 搜索引擎站长平台给的验证码，填入后自动输出 meta 标签
-  verification: { google: '', bing: '', baidu: '' },
+  verification: { google: 'WfB06dncZyfdQfzS7zG_VaiU4aT_8s4BgICMzSUiBOI', bing: '', baidu: '' },
+  // 轻量访问统计（Cloudflare Web Analytics，免费零 Cookie）：填入 token 即自动启用
+  analytics: { cloudflareToken: '917641e80b964c699b78bcdfec834b64' },
+  // 评论区（Giscus，基于 GitHub Discussions）：前往 https://giscus.app/zh-CN 获取 repoId 与 categoryId 后填入即启用
+  //<script src="https://giscus.app/client.js"
+  //         data-repo="Dkaishu/Dkaishu.github.io"
+  //         data-repo-id="R_kgDOViIRrw"
+  //         data-category="General"
+  //         data-category-id="DIC_kwDOViIRr84DM7hp"
+  //         data-mapping="pathname"
+  //         data-strict="0"
+  //         data-reactions-enabled="1"
+  //         data-emit-metadata="0"
+  //         data-input-position="bottom"
+  //         data-theme="preferred_color_scheme"
+  //         data-lang="zh-CN"
+  //         crossorigin="anonymous"
+  //         async>
+  // </script>
+  giscus: {
+    repo: 'Dkaishu/Dkaishu.github.io',
+    repoId: 'R_kgDOViIRrw',
+    category: 'Announcements',
+    categoryId: 'DIC_kwDOViIRr84DM7hp',
+  },
 };
 
 // 内容少于这个数量的标签页和个股页不进索引，避免产生大量薄页面
@@ -30,6 +54,46 @@ export const sectionIntro = (section: string) => navItem(section)?.intro ?? '';
 
 export const dateStr = (d: Date) => d.toISOString().slice(0, 10);
 export const weekday = (d: Date) => '周' + '日一二三四五六'[d.getUTCDay()];
+
+// 计算 ISO 周信息（周一为每周第一天，周范围展示周一至周五美股交易周）
+export function weekMeta(d: Date) {
+  const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dayNum = utc.getUTCDay() || 7; // 1=周一 .. 7=周日
+  // ISO 周所属年份以该周周四所在年份为准
+  const thu = new Date(utc);
+  thu.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const year = thu.getUTCFullYear();
+  const yearStart = new Date(Date.UTC(year, 0, 1));
+  const week = Math.ceil(((thu.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+
+  const mon = new Date(utc);
+  mon.setUTCDate(utc.getUTCDate() - (dayNum - 1));
+  const fri = new Date(mon);
+  fri.setUTCDate(mon.getUTCDate() + 4);
+
+  const md = (x: Date) => `${x.getUTCMonth() + 1}/${x.getUTCDate()}`;
+  const key = `${year}-W${String(week).padStart(2, '0')}`;
+  const range = `${md(mon)} – ${md(fri)}`;
+  return {
+    key,
+    year,
+    week,
+    range,
+    label: `${year} 年第 ${week} 周`,
+    shortLabel: `第 ${week} 周 · ${range}`,
+  };
+}
+
+export function groupByWeek<T extends { date: Date }>(items: T[]) {
+  const map = new Map<string, ReturnType<typeof weekMeta> & { items: T[] }>();
+  for (const item of items) {
+    const meta = weekMeta(item.date);
+    const group = map.get(meta.key) ?? { ...meta, items: [] };
+    group.items.push(item);
+    map.set(meta.key, group);
+  }
+  return [...map.values()];
+}
 
 export const pctText = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(2)}%`;
 export const pctClass = (n: number) => (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');

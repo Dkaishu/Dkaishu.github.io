@@ -19,7 +19,25 @@ const report = ({ image }: { image: () => z.ZodTypeAny }) =>
     tags: z.array(z.string()).default([]),
     tickers: z.array(z.string()).default([]),
     market: z
-      .array(z.object({ name: z.string(), close: z.number(), change_pct: z.number() }))
+      .array(
+        z.object({
+          name: z.string(),
+          close: z.number(),
+          change_pct: z.number(),
+          change_5d_pct: z.number().optional(),
+          spark: z.array(z.number()).default([]),
+        }),
+      )
+      .default([]),
+    macro: z
+      .array(
+        z.object({
+          name: z.string(),
+          value: z.string(),
+          change: z.string(),
+          dir: z.enum(['up', 'down', 'flat']).default('flat'),
+        }),
+      )
       .default([]),
     sectors: z.array(z.object({ name: z.string(), change_pct: z.number() })).default([]),
     movers: z
@@ -27,7 +45,9 @@ const report = ({ image }: { image: () => z.ZodTypeAny }) =>
         z.object({
           symbol: z.string(),
           name: z.string().optional(),
+          close: z.number().optional(),
           change_pct: z.number(),
+          change_5d_pct: z.number().optional(),
           driver: z.string(),
           note: z.string(),
         }),
