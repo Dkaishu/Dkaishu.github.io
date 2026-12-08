@@ -59,10 +59,12 @@ function marketDashboard(rows = [], macroRows = [], sectorRows = []) {
         <div class="kpi-meta">
           <span class="kpi-name">${esc(r.name)}</span>
           <span class="kpi-value">${num(r.close)}</span>
-          ${sub5d}
         </div>
         ${sparkSvg}
-        <div class="kpi-delta">${pct(r.change_pct, true)}</div>
+        <div class="kpi-delta">
+          ${pct(r.change_pct, true)}
+          ${sub5d}
+        </div>
       </div>`;
     })
     .join('');

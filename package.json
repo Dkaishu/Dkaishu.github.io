@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "node -e \"import('node:fs').then(fs=>{fs.rmSync('node_modules/.astro/data-store.json',{force:true});fs.rmSync('.astro/data-store.json',{force:true})})\" && astro build",
     "preview": "astro preview",
     "daily:generate": "node scripts/daily/generate.mjs",
     "weekly:generate": "node scripts/daily/generate-weekly.mjs",
