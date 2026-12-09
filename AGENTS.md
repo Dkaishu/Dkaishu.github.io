@@ -44,5 +44,6 @@ npm run build             # 清理 build 内容缓存并静态构建
 npm run daily:generate    # 生成最新已收盘交易日日报（含繁/英）
 npm run weekly:generate   # 生成最新完整交易周周报（含繁/英）
 npm run i18n:sync         # 批量补齐缺失的繁体与英文独立文件
+npm run scripts:check     # 自动化脚本语法、模块加载与模板字符串自检
 npm run notify:test       # 测试 SMTP 告警邮件
 ```

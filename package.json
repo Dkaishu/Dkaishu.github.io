@@ -10,6 +10,7 @@
     "daily:generate": "node scripts/daily/generate.mjs",
     "weekly:generate": "node scripts/daily/generate-weekly.mjs",
     "i18n:sync": "node scripts/daily/sync-i18n.mjs",
+    "scripts:check": "node scripts/check-scripts.mjs",
     "notify:test": "node scripts/daily/notify-email.mjs --test"
   },
   "dependencies": {
