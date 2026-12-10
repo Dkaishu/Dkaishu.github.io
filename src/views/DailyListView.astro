@@ -11,6 +11,7 @@ import {
   type Item,
 } from '../lib/site';
 import { DEFAULT_LOCALE, t, type Locale } from '../lib/i18n';
+import { collectionJsonLd } from '../lib/seo';
 
 interface Props {
   page: {
@@ -36,9 +37,17 @@ const emptyText =
   locale === 'en' ? 'No daily recaps yet.' : locale === 'zh-tw' ? '暫無日報內容。' : '暂无日报内容。';
 const newerLabel = locale === 'en' ? 'Newer' : locale === 'zh-tw' ? '較新的日報' : '较新的日报';
 const olderLabel = locale === 'en' ? 'Older' : locale === 'zh-tw' ? '較早的日報' : '较早的日报';
+const pageDesc = intro || msg.daily.description;
+const jsonLd = collectionJsonLd({
+  site: Astro.site,
+  locale,
+  name: pageTitle,
+  description: pageDesc,
+  pathname: Astro.url.pathname,
+});
 ---
 
-<BaseLayout title={pageTitle} description={intro || msg.daily.description} locale={locale}>
+<BaseLayout title={pageTitle} description={pageDesc} jsonLd={jsonLd} locale={locale}>
   <div class="article-grid">
     <div class="daily-feed">
       <h1 class="page-title">{title}</h1>

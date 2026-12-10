@@ -11,6 +11,7 @@ import {
   weekday,
 } from '../lib/site';
 import { DEFAULT_LOCALE, t, type Locale } from '../lib/i18n';
+import { collectionJsonLd } from '../lib/seo';
 
 interface Props {
   section: string;
@@ -32,9 +33,17 @@ const weeksByYear = [...weeks.reduce((m, w) => {
 }, new Map<number, typeof weeks>())];
 const emptyText =
   locale === 'en' ? 'No posts yet.' : locale === 'zh-tw' ? '暫無內容。' : '暂无内容。';
+const pageDesc = intro || `${msg.siteName} - ${title}`;
+const jsonLd = collectionJsonLd({
+  site: Astro.site,
+  locale,
+  name: title,
+  description: pageDesc,
+  pathname: Astro.url.pathname,
+});
 ---
 
-<BaseLayout title={title} description={intro || `${msg.siteName} - ${title}`} noindex={items.length === 0} locale={locale}>
+<BaseLayout title={title} description={pageDesc} noindex={items.length === 0} jsonLd={jsonLd} locale={locale}>
   {useWeekNav ? (
     <>
       <div class="article-grid">

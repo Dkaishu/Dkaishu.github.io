@@ -28,7 +28,9 @@ export async function GET({ site }: APIContext) {
       add('/archive/', latest(all));
       add('/tags/', latest(all));
     }
-    for (const item of all) add(item.canonicalPath, item.updated);
+    for (const item of all) {
+      if (!item.fallback) add(item.canonicalPath, item.updated);
+    }
 
     for (const section of new Set(all.map((i) => i.section))) {
       add(`/${section}/`, latest(all.filter((i) => i.section === section)));
@@ -43,26 +45,36 @@ export async function GET({ site }: APIContext) {
 
     const stocks = await getStockRecords(locale);
     if (stocks.size) add('/stocks/', latest(all.filter((i) => i.section === 'daily')));
-    for (const [ticker, { rows }] of stocks) {
-      if (rows.length >= MIN_ITEMS_TO_INDEX) add(`/stocks/${ticker}/`, rows[0].date);
+    for (const [ticker, record] of stocks) {
+      if (record.totalCount >= MIN_ITEMS_TO_INDEX) add(`/stocks/${ticker}/`, record.latestDate);
     }
 
-    for (const page of await getPages(locale)) add(`/${page.slug}/`);
+    for (const page of await getPages(locale)) {
+      if (!page.fallback) add(`/${page.slug}/`);
+    }
   }
 
   const body = [...urls]
     .map(([path, { date, canonicalPath }]) => {
       const loc = new URL(path, site).href;
       const lastmod = date ? `<lastmod>${dateStr(date)}</lastmod>` : '';
-      // 仅对跨语言结构一致的页面（非语言专属 tag）输出 hreflang
+      // 仅对跨语言结构一致且实际存在多语言版本的页面输出 hreflang（跳过语言专属 tag 与单语回退页）
       const isTagDetail = /^\/tags\/.+/.test(canonicalPath);
-      const alternates = isTagDetail
-        ? ''
-        : LOCALES.map(
-            (l) =>
-              `<xhtml:link rel="alternate" hreflang="${LOCALE_META[l].hreflang}" href="${new URL(withLocale(canonicalPath, l), site).href}"/>`,
-          ).join('') +
-          `<xhtml:link rel="alternate" hreflang="x-default" href="${new URL(withLocale(canonicalPath, DEFAULT_LOCALE), site).href}"/>`;
+      const availableLocales = isTagDetail
+        ? []
+        : LOCALES.filter((l) => urls.has(withLocale(canonicalPath, l)));
+      const alternates =
+        availableLocales.length > 1
+          ? availableLocales
+              .map(
+                (l) =>
+                  `<xhtml:link rel="alternate" hreflang="${LOCALE_META[l].hreflang}" href="${new URL(withLocale(canonicalPath, l), site).href}"/>`,
+              )
+              .join('') +
+            (availableLocales.includes(DEFAULT_LOCALE)
+              ? `<xhtml:link rel="alternate" hreflang="x-default" href="${new URL(withLocale(canonicalPath, DEFAULT_LOCALE), site).href}"/>`
+              : '')
+          : '';
       return `<url><loc>${loc}</loc>${lastmod}${alternates}</url>`;
     })
     .join('');

@@ -1,15 +1,25 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { MIN_ITEMS_TO_INDEX, dateStr, numText, pctClass, pctText } from '../lib/site';
+import {
+  MIN_ITEMS_TO_INDEX,
+  dateStr,
+  numText,
+  pctClass,
+  pctText,
+  sectionLabel,
+  type StockMention,
+} from '../lib/site';
 import { DEFAULT_LOCALE, LOCALE_META, t, withLocale, type Locale } from '../lib/i18n';
 
 interface Props {
   ticker: string;
   name: string;
   rows: any[];
+  mentions?: StockMention[];
   locale?: Locale;
 }
-const { ticker, name, rows, locale = DEFAULT_LOCALE } = Astro.props;
+const { ticker, name, rows = [], mentions = [], locale = DEFAULT_LOCALE } = Astro.props;
+const totalCount = rows.length + mentions.length;
 const msg = t(locale);
 const meta = LOCALE_META[locale];
 const homeName = locale === 'en' ? 'Home' : locale === 'zh-tw' ? '首頁' : '首页';
@@ -38,28 +48,44 @@ const summaryCopy =
   locale === 'en'
     ? {
         tracked: `${rows.length} ${rows.length === 1 ? 'session' : 'sessions'} tracked`,
+        mentionsCount: `${mentions.length} related ${mentions.length === 1 ? 'report' : 'reports'}`,
         latestClose: 'Latest close',
         latestMove: 'Latest move',
         catalysts: 'Catalysts',
+        movesHeading: 'Daily Session Moves',
+        mentionsHeading: 'Related Recaps & Analysis',
       }
     : locale === 'zh-tw'
       ? {
           tracked: `累計收錄 ${rows.length} 次異動`,
+          mentionsCount: `${mentions.length} 篇相關週報/文章`,
           latestClose: '最近收盤',
           latestMove: '最近變動',
           catalysts: '主要驅動',
+          movesHeading: '歷期日內異動',
+          mentionsHeading: '相關週報與分析',
         }
       : {
           tracked: `累计收录 ${rows.length} 次异动`,
+          mentionsCount: `${mentions.length} 篇相关周报/文章`,
           latestClose: '最近收盘',
           latestMove: '最近变动',
           catalysts: '主要驱动',
+          movesHeading: '历期日内异动',
+          mentionsHeading: '相关周报与分析',
         };
 
+const latestMention = mentions[0];
 const description = (
-  locale === 'en'
-    ? `${msg.stocks.detailDesc(ticker, name)} ${rows.length} tracked sessions. Latest (${dateStr(latest.date)}): ${pctText(latest.change_pct)} — ${latest.note}`
-    : `${msg.stocks.detailDesc(ticker, name)}累计 ${rows.length} 次记录，最近（${dateStr(latest.date)} ${pctText(latest.change_pct)}）：${latest.note}`
+  latest
+    ? locale === 'en'
+      ? `${msg.stocks.detailDesc(ticker, name)} ${totalCount} records tracked. Latest (${dateStr(latest.date)}): ${pctText(latest.change_pct)} — ${latest.note}`
+      : `${msg.stocks.detailDesc(ticker, name)}累计 ${totalCount} 条记录，最近（${dateStr(latest.date)} ${pctText(latest.change_pct)}）：${latest.note}`
+    : latestMention
+      ? locale === 'en'
+        ? `${msg.stocks.detailDesc(ticker, name)} Featured in ${mentions.length} recaps & notes, latest: ${latestMention.title}.`
+        : `${msg.stocks.detailDesc(ticker, name)}收录于 ${mentions.length} 篇周报与分析，最新：${latestMention.title}。`
+      : msg.stocks.detailDesc(ticker, name)
 )
   .trim()
   .slice(0, 160);
@@ -95,7 +121,7 @@ const jsonLd = [
 <BaseLayout
   title={title}
   description={description}
-  noindex={rows.length < MIN_ITEMS_TO_INDEX}
+  noindex={totalCount < MIN_ITEMS_TO_INDEX}
   jsonLd={jsonLd}
   keywords={[ticker, ...(name ? [name] : [])]}
   locale={locale}
@@ -105,32 +131,60 @@ const jsonLd = [
   </nav>
   <h1 class="page-title">{title}</h1>
 
-  {latest && (
+  {(latest || mentions.length > 0) && (
     <div class="stock-summary">
-      <span>{summaryCopy.tracked}</span>
-      {latest.close !== undefined && (
+      {rows.length > 0 && <span>{summaryCopy.tracked}</span>}
+      {mentions.length > 0 && <span>{summaryCopy.mentionsCount}</span>}
+      {latest?.close !== undefined && (
         <span>{summaryCopy.latestClose} <strong>${numText(latest.close)}</strong></span>
       )}
-      <span>
-        {summaryCopy.latestMove} <strong class={`pct ${pctClass(latest.change_pct)}`}>{pctText(latest.change_pct)}</strong> ({dateStr(latest.date)})
-      </span>
+      {latest && (
+        <span>
+          {summaryCopy.latestMove} <strong class={`pct ${pctClass(latest.change_pct)}`}>{pctText(latest.change_pct)}</strong> ({dateStr(latest.date)})
+        </span>
+      )}
       {driverSummary && <span>{summaryCopy.catalysts}: {driverSummary}</span>}
     </div>
   )}
 
-  <ul class="item-list">
-    {rows.map((r: any) => (
-      <li>
-        <a href={r.url}>
-          <div class="item-meta">
-            <time datetime={dateStr(r.date)}>{dateStr(r.date)}</time>
-            <span> · <span class={`pct ${pctClass(r.change_pct)}`}>{pctText(r.change_pct)}</span></span>
-            {r.close !== undefined && <span> · ${numText(r.close)}</span>}
-            {r.driver && <span> · {driverLabel(r.driver)}</span>}
-          </div>
-          <p>{r.note}</p>
-        </a>
-      </li>
-    ))}
-  </ul>
+  {rows.length > 0 && (
+    <>
+      {mentions.length > 0 && <h2 class="section-subhead">{summaryCopy.movesHeading}</h2>}
+      <ul class="item-list">
+        {rows.map((r: any) => (
+          <li>
+            <a href={r.url}>
+              <div class="item-meta">
+                <time datetime={dateStr(r.date)}>{dateStr(r.date)}</time>
+                <span> · <span class={`pct ${pctClass(r.change_pct)}`}>{pctText(r.change_pct)}</span></span>
+                {r.close !== undefined && <span> · ${numText(r.close)}</span>}
+                {r.driver && <span> · {driverLabel(r.driver)}</span>}
+              </div>
+              <p>{r.note}</p>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+
+  {mentions.length > 0 && (
+    <>
+      <h2 class="section-subhead">{summaryCopy.mentionsHeading}</h2>
+      <ul class="item-list">
+        {mentions.map((m) => (
+          <li>
+            <a href={m.url}>
+              <div class="item-meta">
+                <time datetime={dateStr(m.date)}>{dateStr(m.date)}</time>
+                <span> · {sectionLabel(m.section, locale)}</span>
+              </div>
+              <div class="item-title">{m.title}</div>
+              {m.summary && <p>{m.summary}</p>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
 </BaseLayout>

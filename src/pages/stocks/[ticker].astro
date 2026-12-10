@@ -8,6 +8,6 @@ export async function getStaticPaths() {
 }
 
 const { ticker } = Astro.params;
-const { name, rows } = Astro.props;
+const { name, rows, mentions } = Astro.props;
 ---
-<StockDetailView ticker={ticker} name={name} rows={rows} locale="zh-cn" />
+<StockDetailView ticker={ticker} name={name} rows={rows} mentions={mentions} locale="zh-cn" />

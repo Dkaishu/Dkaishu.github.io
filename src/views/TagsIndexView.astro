@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getAll } from '../lib/site';
 import { DEFAULT_LOCALE, t, withLocale, type Locale } from '../lib/i18n';
+import { collectionJsonLd } from '../lib/seo';
 
 interface Props {
   locale?: Locale;
@@ -13,9 +14,16 @@ for (const item of await getAll(locale)) {
   for (const tag of item.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
 }
 const tags = [...counts].sort((a, b) => b[1] - a[1]);
+const jsonLd = collectionJsonLd({
+  site: Astro.site,
+  locale,
+  name: msg.tags.title,
+  description: msg.tags.description,
+  pathname: Astro.url.pathname,
+});
 ---
 
-<BaseLayout title={msg.tags.title} description={msg.tags.description} locale={locale}>
+<BaseLayout title={msg.tags.title} description={msg.tags.description} jsonLd={jsonLd} locale={locale}>
   <h1 class="page-title">{msg.tags.title}</h1>
   <div class="chips">
     {tags.map(([tag, n]) => <a href={withLocale(`/tags/${tag}/`, locale)}>#{tag} ({n})</a>)}

@@ -242,16 +242,69 @@ export function relatedItems(all: Item[], url: string, limit = 4) {
     .map((r) => r.item);
 }
 
-// 个股记录：标题和个股页共用
+// 个股记录：聚合日报异动（rows）与周报/文章提及（mentions）
+export interface StockMention {
+  title: string;
+  url: string;
+  date: Date;
+  section: string;
+  summary: string;
+}
+
+export interface StockRecord {
+  name: string;
+  rows: any[];
+  mentions: StockMention[];
+  totalCount: number;
+  latestDate: Date;
+}
+
 export async function getStockRecords(locale: Locale = DEFAULT_LOCALE) {
-  const records = new Map<string, { name: string; rows: any[] }>();
-  for (const d of await getReports('daily', locale)) {
-    for (const m of (d.entry.data as any).movers) {
-      const record = records.get(m.symbol) ?? { name: '', rows: [] };
+  const records = new Map<string, { name: string; rows: any[]; mentions: StockMention[] }>();
+  const [dailies, weeklies, posts] = await Promise.all([
+    getReports('daily', locale),
+    getReports('weekly', locale),
+    getPosts(undefined, locale),
+  ]);
+
+  for (const d of dailies) {
+    for (const m of (d.entry.data as any).movers ?? []) {
+      const sym = String(m.symbol || '').trim().toUpperCase();
+      if (!sym) continue;
+      const record = records.get(sym) ?? { name: '', rows: [], mentions: [] };
       record.name ||= m.name ?? '';
-      record.rows.push({ ...m, date: d.date, url: d.url });
-      records.set(m.symbol, record);
+      record.rows.push({ ...m, symbol: sym, date: d.date, url: d.url });
+      records.set(sym, record);
     }
   }
-  return records;
+
+  for (const item of [...weeklies, ...posts]) {
+    for (const rawSym of item.tickers ?? []) {
+      const sym = String(rawSym || '').trim().toUpperCase();
+      if (!sym) continue;
+      const record = records.get(sym) ?? { name: '', rows: [], mentions: [] };
+      record.mentions.push({
+        title: item.title,
+        url: item.url,
+        date: item.date,
+        section: item.section,
+        summary: item.summary,
+      });
+      records.set(sym, record);
+    }
+  }
+
+  const out = new Map<string, StockRecord>();
+  for (const [sym, rec] of records) {
+    rec.rows.sort((a, b) => b.date.getTime() - a.date.getTime());
+    rec.mentions.sort((a, b) => b.date.getTime() - a.date.getTime());
+    const dates = [...rec.rows.map((r) => r.date), ...rec.mentions.map((m) => m.date)];
+    const latestDate = dates.reduce((max, d) => (d > max ? d : max), dates[0]);
+    out.set(sym, {
+      ...rec,
+      totalCount: rec.rows.length + rec.mentions.length,
+      latestDate,
+    });
+  }
+  return out;
 }

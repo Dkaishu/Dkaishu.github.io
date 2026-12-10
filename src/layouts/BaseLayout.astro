@@ -23,6 +23,7 @@ interface Props {
   modified?: string;
   keywords?: string[];
   locale?: Locale;
+  disableHreflang?: boolean;
 }
 
 const detectedLocale = Astro.props.locale ?? localeFromPath(Astro.url.pathname);
@@ -40,7 +41,25 @@ const {
   published,
   modified,
   keywords = [],
+  disableHreflang = false,
 } = Astro.props;
+
+const trimMeta = (text: string, locale: Locale) => {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  const limit = locale === 'en' ? 155 : 110;
+  if (clean.length <= limit) return clean;
+  const slice = clean.slice(0, limit);
+  if (locale === 'en') {
+    const cut = slice.lastIndexOf(' ');
+    return `${(cut > limit * 0.6 ? slice.slice(0, cut) : slice).replace(/[,;:\-—\s]+$/, '')}…`;
+  }
+  const sentenceEnd = Math.max(slice.lastIndexOf('。'), slice.lastIndexOf('！'), slice.lastIndexOf('？'));
+  if (sentenceEnd > limit * 0.55) return slice.slice(0, sentenceEnd + 1);
+  const pauseEnd = Math.max(slice.lastIndexOf('；'), slice.lastIndexOf('，'));
+  const trimmed = pauseEnd > limit * 0.65 ? slice.slice(0, pauseEnd) : slice;
+  return `${trimmed.replace(/[，、；：,\s]+$/, '')}…`;
+};
+const metaDescription = trimMeta(description, detectedLocale);
 
 const sep = detectedLocale === 'en' ? ' — ' : '：';
 const fullTitle = title ? `${title} | ${msg.siteName}` : `${msg.siteName}${sep}${msg.tagline}`;
@@ -49,19 +68,25 @@ const canonicalPath = stripLocale(path);
 const canonical = new URL(path, Astro.site).href;
 const homeHref = withLocale('/', detectedLocale);
 const isHome = canonicalPath === '/';
+const isTagDetail = /^\/tags\/.+/.test(canonicalPath);
+const emitHreflang = !noindex && !disableHreflang && !isTagDetail;
 const shareImage = image ?? new URL('/og-default.png', Astro.site).href;
 const { google, bing, baidu } = SITE.verification;
 const toJson = (o: object) => JSON.stringify(o).replace(/</g, '\\u003c');
 const rssHref = withLocale('/rss.xml', detectedLocale);
 const searchIndexUrl = withLocale('/search-index.json', detectedLocale);
 
-const langLinks = LOCALES.map((code) => ({
-  code,
-  meta: LOCALE_META[code],
-  href: withLocale(canonicalPath, code),
-  absUrl: new URL(withLocale(canonicalPath, code), Astro.site).href,
-  active: code === detectedLocale,
-}));
+const langLinks = LOCALES.map((code) => {
+  const active = code === detectedLocale;
+  const targetPath = isTagDetail && !active ? '/tags/' : canonicalPath;
+  return {
+    code,
+    meta: LOCALE_META[code],
+    href: withLocale(targetPath, code),
+    absUrl: new URL(withLocale(targetPath, code), Astro.site).href,
+    active,
+  };
+});
 ---
 
 <!doctype html>
@@ -79,31 +104,33 @@ const langLinks = LOCALES.map((code) => ({
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)" />
     <title>{fullTitle}</title>
-    <meta name="description" content={description} />
+    <meta name="description" content={metaDescription} />
     <link rel="canonical" href={canonical} />
-    {!noindex && langLinks.map((l) => (
+    {emitHreflang && langLinks.map((l) => (
       <link rel="alternate" hreflang={l.meta.hreflang} href={l.absUrl} />
     ))}
-    {!noindex && (
+    {emitHreflang && (
       <link rel="alternate" hreflang="x-default" href={new URL(withLocale(canonicalPath, DEFAULT_LOCALE), Astro.site).href} />
     )}
     <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'} />
     <meta property="og:site_name" content={msg.siteName} />
     <meta property="og:locale" content={meta.ogLocale} />
-    {langLinks.filter((l) => !l.active).map((l) => (
+    {emitHreflang && langLinks.filter((l) => !l.active).map((l) => (
       <meta property="og:locale:alternate" content={l.meta.ogLocale} />
     ))}
     <meta property="og:type" content={type} />
     <meta property="og:title" content={title ?? msg.siteName} />
-    <meta property="og:description" content={description} />
+    <meta property="og:description" content={metaDescription} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={shareImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     {published && <meta property="article:published_time" content={published} />}
     {modified && <meta property="article:modified_time" content={modified} />}
     {keywords.map((k) => <meta property="article:tag" content={k} />)}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title ?? msg.siteName} />
-    <meta name="twitter:description" content={description} />
+    <meta name="twitter:description" content={metaDescription} />
     <meta name="twitter:image" content={shareImage} />
     {google && <meta name="google-site-verification" content={google} />}
     {bing && <meta name="msvalidate.01" content={bing} />}

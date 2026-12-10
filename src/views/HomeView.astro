@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import {
+  SITE,
   dateStr,
   weekday,
   getAll,
@@ -79,13 +80,21 @@ const copy =
           recentDaily: `近期${sectionLabel('daily', locale)}`,
         };
 
+const siteHomeUrl = new URL(withLocale('/', locale), Astro.site).href;
 const jsonLd = [{
   '@context': 'https://schema.org',
   '@type': 'WebSite',
   name: msg.siteName,
-  url: new URL(withLocale('/', locale), Astro.site).href,
+  url: siteHomeUrl,
   inLanguage: meta.htmlLang,
   description: msg.description,
+  publisher: {
+    '@type': 'Organization',
+    name: msg.siteName,
+    url: siteHomeUrl,
+    logo: { '@type': 'ImageObject', url: new URL('/logo-512.png', Astro.site).href, width: 512, height: 512 },
+    sameAs: SITE.sameAs,
+  },
 }];
 ---
 

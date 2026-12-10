@@ -56,9 +56,21 @@ const meta = LOCALE_META[locale];
 const toc = showToc ? headings.filter((h) => h.depth === 2 || h.depth === 3) : [];
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
 const abs = (p: string) => new URL(p, Astro.site).href;
-const og = cover ? abs((await getImage({ src: cover, width: 1200, format: 'jpeg' })).src) : undefined;
+const og = cover
+  ? abs((await getImage({ src: cover, width: 1200, format: 'jpeg' })).src)
+  : !fallback
+    ? abs(`/og/${locale}${(canonicalPath ?? stripLocale(Astro.url.pathname)).replace(/\/$/, '')}.png`)
+    : undefined;
 const iso = dateStr(date);
 const isoUpdated = dateStr(updated ?? date);
+const toIsoTimestamp = (d: Date, isNews: boolean) => {
+  if (d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0) {
+    return isNews ? `${dateStr(d)}T21:00:00Z` : `${dateStr(d)}T00:00:00+08:00`;
+  }
+  return d.toISOString();
+};
+const publishedIso = toIsoTimestamp(date, news);
+const modifiedIso = toIsoTimestamp(updated ?? date, news);
 const related = relatedItems(await getAll(locale), Astro.url.pathname);
 const seconds = (s: string) => s.split(':').reduce((sum, n) => sum * 60 + Number(n), 0);
 const homeHref = withLocale('/', locale);
@@ -81,8 +93,8 @@ const jsonLd: object[] = [
     '@type': news ? 'NewsArticle' : 'BlogPosting',
     headline: title,
     description,
-    datePublished: iso,
-    dateModified: isoUpdated,
+    datePublished: publishedIso,
+    dateModified: modifiedIso,
     inLanguage: meta.htmlLang,
     mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
     image: og ? [og] : [abs('/og-default.png')],
@@ -114,7 +126,7 @@ if (video.youtube && og) {
     name: title,
     description,
     thumbnailUrl: [og],
-    uploadDate: `${iso}T00:00:00+00:00`,
+    uploadDate: publishedIso,
     embedUrl: `https://www.youtube-nocookie.com/embed/${video.youtube}`,
     contentUrl: watch,
     hasPart: chapters.map((c, i) => ({
@@ -134,8 +146,9 @@ if (video.youtube && og) {
   image={og}
   type="article"
   jsonLd={jsonLd}
-  published={iso}
-  modified={isoUpdated}
+  noindex={fallback}
+  published={publishedIso}
+  modified={modifiedIso}
   keywords={[...tags, ...tickers]}
   locale={locale}
 >

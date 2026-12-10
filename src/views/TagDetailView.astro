@@ -2,7 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ItemList from '../components/ItemList.astro';
 import { MIN_ITEMS_TO_INDEX, type Item } from '../lib/site';
-import { DEFAULT_LOCALE, t, type Locale } from '../lib/i18n';
+import { DEFAULT_LOCALE, t, withLocale, type Locale } from '../lib/i18n';
+import { collectionJsonLd } from '../lib/seo';
 
 interface Props {
   tag: string;
@@ -11,12 +12,23 @@ interface Props {
 }
 const { tag, items, locale = DEFAULT_LOCALE } = Astro.props;
 const msg = t(locale);
+const title = msg.tags.detailTitle(tag);
+const description = msg.tags.detailDesc(tag);
+const jsonLd = collectionJsonLd({
+  site: Astro.site,
+  locale,
+  name: title,
+  description,
+  pathname: Astro.url.pathname,
+  crumbs: [{ name: msg.tags.title, path: withLocale('/tags/', locale) }],
+});
 ---
 
 <BaseLayout
-  title={msg.tags.detailTitle(tag)}
-  description={msg.tags.detailDesc(tag)}
+  title={title}
+  description={description}
   noindex={items.length < MIN_ITEMS_TO_INDEX}
+  jsonLd={jsonLd}
   locale={locale}
 >
   <h1 class="page-title">#{tag}</h1>
