@@ -73,6 +73,7 @@ const popHint =
       ? '點擊該列可固定展開並查看歷期異動'
       : '点击该行可固定展开并查看历期异动';
 
+const isTechPost = /\/tech\/?$/.test(section.href);
 const author = { '@type': 'Person', name: msg.siteName, url: abs(aboutHref), sameAs: SITE.sameAs };
 const jsonLd: object[] = [
   {
@@ -139,7 +140,7 @@ if (video.youtube && og) {
   locale={locale}
 >
   <div class="article-grid">
-    <article class="article" data-pagefind-body data-pop-hint={popHint}>
+    <article class={`article${isTechPost ? ' is-tech' : ''}`} data-pagefind-body data-pop-hint={popHint}>
       <nav aria-label="Breadcrumb" class="crumbs">
         <a href={homeHref}>{homeName}</a> / <a href={section.href}>{section.name}</a>
       </nav>

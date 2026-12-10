@@ -1,7 +1,15 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ItemList from '../components/ItemList.astro';
-import { getPosts, getReports, sectionIntro, sectionLabel } from '../lib/site';
+import {
+  dateStr,
+  getPosts,
+  getReports,
+  groupByWeek,
+  sectionIntro,
+  sectionLabel,
+  weekday,
+} from '../lib/site';
 import { DEFAULT_LOCALE, t, type Locale } from '../lib/i18n';
 
 interface Props {
@@ -13,10 +21,116 @@ const msg = t(locale);
 const title = sectionLabel(section, locale);
 const intro = sectionIntro(section, locale);
 const items = section === 'weekly' ? await getReports('weekly', locale) : await getPosts(section, locale);
+
+const useWeekNav = section === 'tech';
+const weeks = useWeekNav ? groupByWeek(items, locale) : [];
+const weeksByYear = [...weeks.reduce((m, w) => {
+  const list = m.get(w.year) ?? [];
+  list.push(w);
+  m.set(w.year, list);
+  return m;
+}, new Map<number, typeof weeks>())];
+const emptyText =
+  locale === 'en' ? 'No posts yet.' : locale === 'zh-tw' ? '暫無內容。' : '暂无内容。';
 ---
 
 <BaseLayout title={title} description={intro || `${msg.siteName} - ${title}`} noindex={items.length === 0} locale={locale}>
-  <h1 class="page-title">{title}</h1>
-  {intro && <p class="page-intro">{intro}</p>}
-  <ItemList items={items} locale={locale} />
+  {useWeekNav ? (
+    <>
+      <div class="article-grid">
+        <div class="daily-feed">
+          <h1 class="page-title">{title}</h1>
+          {intro && <p class="page-intro">{intro}</p>}
+
+          {weeks.length === 0 ? (
+            <p class="empty">{emptyText}</p>
+          ) : (
+            weeks.map((w) => (
+              <section class="week-group" id={w.key}>
+                <div class="week-head">
+                  <h2>{w.label}</h2>
+                  <span class="week-range">{w.range} · {msg.daily.itemCount(w.items.length)}</span>
+                </div>
+                <ul class="item-list">
+                  {w.items.map((item) => {
+                    const tags = ((item.entry.data as any).tags ?? []) as string[];
+                    return (
+                      <li>
+                        <a href={item.url}>
+                          <div class="item-head-row">
+                            <div class="item-meta">
+                              <time datetime={dateStr(item.date)}>{dateStr(item.date)}</time>
+                              <span> {weekday(item.date, locale)}</span>
+                            </div>
+                            {tags.length > 0 && (
+                              <div class="item-indices">
+                                {tags.slice(0, 3).map((tg) => <span>#{tg}</span>)}
+                              </div>
+                            )}
+                          </div>
+                          <div class="item-title">{item.title}</div>
+                          {item.summary && <p>{item.summary}</p>}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))
+          )}
+        </div>
+
+        {weeks.length > 0 && (
+          <aside class="side">
+            <div class="side-inner">
+              <section class="side-block week-index">
+                <h2>{msg.daily.weekIndex}</h2>
+                <nav aria-label={msg.daily.weekIndex} id="week-index-nav">
+                  {weeksByYear.map(([year, list]) => (
+                    <div class="week-year-group">
+                      <div class="week-year-label">{year}</div>
+                      {list.map((w) => (
+                        <a class="week-idx-row" href={`#${w.key}`}>
+                          <span class="week-idx-main">
+                            <span class="week-idx-num">{msg.daily.weekShort(w.week)}</span>
+                            <span class="week-idx-range">{w.range}</span>
+                          </span>
+                          <span class="week-idx-count">{msg.daily.itemCount(w.items.length)}</span>
+                        </a>
+                      ))}
+                    </div>
+                  ))}
+                </nav>
+              </section>
+            </div>
+          </aside>
+        )}
+      </div>
+      <script is:inline>
+        (() => {
+          const links = [...document.querySelectorAll('#week-index-nav a')];
+          if (!links.length || !('IntersectionObserver' in window)) return;
+          const sections = links.map((a) => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+          const setActive = (id) => {
+            links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#${id}`));
+          };
+          const io = new IntersectionObserver(
+            (entries) => {
+              const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+              if (visible.length) setActive(visible[0].target.id);
+            },
+            { rootMargin: '-12% 0px -70% 0px' },
+          );
+          sections.forEach((s) => io.observe(s));
+          if (sections[0]) setActive(sections[0].id);
+        })();
+      </script>
+    </>
+  ) : (
+    <>
+      <h1 class="page-title">{title}</h1>
+      {intro && <p class="page-intro">{intro}</p>}
+      <ItemList items={items} locale={locale} />
+    </>
+  )}
 </BaseLayout>

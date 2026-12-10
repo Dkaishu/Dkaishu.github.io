@@ -9,6 +9,7 @@
 param(
   [string]$Date = "",
   [switch]$Weekly,
+  [switch]$AiWeekly,
   [switch]$NoPush,
   [switch]$Force,
   [switch]$Refresh
@@ -79,7 +80,7 @@ try {
   Log ("运行日报生成器: node " + ($genArgs -join " "))
   Invoke-Native "日报生成" { & node @genArgs }
 
-  # 3. 周六（北京时间周五收盘后）或显式传 -Weekly 时自动生成周报
+  # 3. 周六（北京时间周五收盘后）或显式传 -Weekly 时自动生成美股周报
   $isSaturday = (Get-Date).DayOfWeek -eq [System.DayOfWeek]::Saturday
   if ($Weekly -or $isSaturday) {
     $wkArgs = @("scripts/daily/generate-weekly.mjs")
@@ -88,10 +89,32 @@ try {
     Invoke-Native "周报生成" { & node @wkArgs }
   }
 
-  # 4. 检查是否有新增/变更的日报或周报
-  $changed = git status --porcelain src/content/daily/ src/content/weekly/ src/assets/covers/
+  # 3.5 AI 技术与产品情报：每日静默采集 + 优质长文深度解析 + 周六生成 AI 深度周报
+  try {
+    $aiCollectArgs = @("scripts/ai-digest/collect.mjs")
+    if ($Refresh) { $aiCollectArgs += "--refresh" }
+    Log ("运行 AI 每日静默采集: node " + ($aiCollectArgs -join " "))
+    Invoke-Native "AI 情报采集" { & node @aiCollectArgs }
+
+    $aiDeepArgs = @("scripts/ai-digest/generate-deepdive.mjs")
+    if ($Force) { $aiDeepArgs += "--force" }
+    Log ("检查 AI 优质长文深度解析: node " + ($aiDeepArgs -join " "))
+    Invoke-Native "AI 深度解析" { & node @aiDeepArgs }
+
+    if ($AiWeekly -or $Weekly -or $isSaturday) {
+      $aiWkArgs = @("scripts/ai-digest/generate-weekly.mjs")
+      if ($Force) { $aiWkArgs += "--force" }
+      Log ("运行 AI 深度周报生成器: node " + ($aiWkArgs -join " "))
+      Invoke-Native "AI 周报生成" { & node @aiWkArgs }
+    }
+  } catch {
+    Log ("[WARN] AI 情报流水线出现异常（不阻断美股日报发布）: " + $_.Exception.Message)
+  }
+
+  # 4. 检查是否有新增/变更的日报、周报或技术栏文章
+  $changed = git status --porcelain src/content/daily/ src/content/weekly/ src/content/posts/ src/assets/covers/
   if (-not $changed) {
-    Log "没有新的日报或周报变更（可能为休市日或已发布），任务结束。"
+    Log "没有新的日报、周报或技术文章变更（可能为休市日或已发布），任务结束。"
     exit 0
   }
 
@@ -105,7 +128,7 @@ try {
   }
 
   # 6. 提交并推送（带 3 次重试）
-  git add src/content/daily/ src/content/weekly/ src/assets/covers/
+  git add src/content/daily/ src/content/weekly/ src/content/posts/ src/assets/covers/
   $staged = git diff --cached --name-only
   if (-not $staged) {
     Log "暂存区无变化，跳过提交。"
@@ -113,8 +136,8 @@ try {
   }
 
   $dayLabel = if ($Date) { $Date } else {
-    $md = $staged | Where-Object { $_ -match 'src/content/(daily|weekly)/(.+)\.md$' } | Select-Object -First 1
-    if ($md -match 'src/content/(daily|weekly)/(.+)\.md$') { "$($Matches[1]): $($Matches[2])" } else { "daily: " + (Get-Date -Format "yyyy-MM-dd") }
+    $md = $staged | Where-Object { $_ -match 'src/content/(daily|weekly|posts/tech)/(.+)\.md$' } | Select-Object -First 1
+    if ($md -match 'src/content/(daily|weekly|posts/tech)/(.+)\.md$') { "$($Matches[1]): $($Matches[2])" } else { "auto: " + (Get-Date -Format "yyyy-MM-dd") }
   }
 
   Invoke-Native "git commit" { git commit -m "$dayLabel" }

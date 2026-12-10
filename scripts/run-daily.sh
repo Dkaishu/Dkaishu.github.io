@@ -34,25 +34,34 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 git pull --rebase --autostash origin main
 node scripts/daily/generate.mjs "$@"
 
-# 周六自动生成本周周报
+# 周六自动生成本周美股周报
 if [ "$(date +%u)" -eq 6 ]; then
   node scripts/daily/generate-weekly.mjs
 fi
 
-if [ -z "$(git status --porcelain src/content/daily/ src/content/weekly/ src/assets/covers/)" ]; then
-  echo "[daily] 无新日报或周报变更，跳过构建与推送。"
+# AI 技术与产品情报：每日静默采集 + 优质长文深度解析 + 周六 AI 深度周报（异常不阻断美股日报）
+{
+  node scripts/ai-digest/collect.mjs
+  node scripts/ai-digest/generate-deepdive.mjs
+  if [ "$(date +%u)" -eq 6 ]; then
+    node scripts/ai-digest/generate-weekly.mjs
+  fi
+} || echo "[WARN] AI 情报流水线出现异常，继续执行后续校验"
+
+if [ -z "$(git status --porcelain src/content/daily/ src/content/weekly/ src/content/posts/ src/assets/covers/)" ]; then
+  echo "[daily] 无新日报、周报或技术文章变更，跳过构建与推送。"
   exit 0
 fi
 
 npm run build
 
-git add src/content/daily/ src/content/weekly/ src/assets/covers/
+git add src/content/daily/ src/content/weekly/ src/content/posts/ src/assets/covers/
 if git diff --cached --quiet; then
   exit 0
 fi
 
-label=$(git diff --cached --name-only | grep -oE '(daily|weekly)/[^/]+\.md$' | head -n 1 | sed 's|\.md$||; s|/|: |')
-git commit -m "${label:-daily: $(date +%Y-%m-%d)}"
+label=$(git diff --cached --name-only | grep -oE '(daily|weekly|posts/tech)/[^/]+\.md$' | head -n 1 | sed 's|\.md$||; s|/|: |')
+git commit -m "${label:-auto: $(date +%Y-%m-%d)}"
 
 for attempt in 1 2 3; do
   if git push origin main; then
