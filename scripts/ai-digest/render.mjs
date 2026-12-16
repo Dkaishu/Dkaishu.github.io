@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { ROOT } from '../daily/http.mjs';
 import { callLlmJson } from '../daily/llm.mjs';
 import { convertMarkdownToZhTw } from '../daily/localize.mjs';
+import { sanitizeTag } from '../daily/validate.mjs';
 
 function sanitizeSources(sources) {
   const seen = new Set();
@@ -32,7 +33,7 @@ function sanitizeSources(sources) {
 export function buildTechPostMarkdown({ title, date, summary, tags = [], sources = [], draft = false, body }) {
   const j = (v) => JSON.stringify(v);
   const cleanSources = sanitizeSources(sources);
-  const cleanTags = [...new Set(tags.map((t) => String(t).trim()).filter(Boolean))].slice(0, 8);
+  const cleanTags = [...new Set(tags.map((t) => sanitizeTag(t)).filter(Boolean))].slice(0, 8);
 
   const lines = ['---'];
   lines.push(`title: ${j(String(title).trim())}`);

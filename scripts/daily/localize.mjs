@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import * as OpenCC from 'opencc-js';
 import { callLlmJson } from './llm.mjs';
+import { sanitizeTag } from './validate.mjs';
 
 const openccConverter = OpenCC.Converter({ from: 'cn', to: 'tw' });
 
@@ -367,7 +368,8 @@ Rules:
   lines.push(`summary: ${j(String(translated.summary || data.summary).trim())}`);
   if (data.cover) lines.push(`cover: ${adjustCoverPath(data.cover)}`);
   lines.push(`highlights:${list((Array.isArray(translated.highlights) && translated.highlights.length ? translated.highlights : data.highlights).map((x) => String(x).trim()))}`);
-  lines.push(`tags: ${j((Array.isArray(translated.tags) && translated.tags.length ? translated.tags : data.tags).slice(0, 8))}`);
+  const rawEnTags = Array.isArray(translated.tags) && translated.tags.length ? translated.tags : data.tags;
+  lines.push(`tags: ${j([...new Set(rawEnTags.map((t) => sanitizeTag(t)).filter(Boolean))].slice(0, 8))}`);
   lines.push(`tickers: ${j(data.tickers)}`);
   lines.push(`market:${list(enMarket)}`);
   if (enMacro.length) lines.push(`macro:${list(enMacro)}`);

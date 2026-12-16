@@ -13,6 +13,7 @@ import { ROOT, fetchJson, loadEnv, toEtDate } from './http.mjs';
 import { WATCHLIST } from './fetch-market.mjs';
 import { tavilySearch } from './fetch-news.mjs';
 import { callLlmJson } from './llm.mjs';
+import { sanitizeTag } from './validate.mjs';
 import { writeLocalizedReports } from './localize.mjs';
 
 loadEnv();
@@ -371,7 +372,7 @@ title: ${j(title)}
 date: ${reportDate}
 summary: ${j(String(draft?.summary ?? '').trim())}
 highlights:${list((draft?.highlights ?? []).map((s) => String(s).trim()).filter(Boolean))}
-tags: ${j((draft?.tags ?? []).slice(0, 8))}
+tags: ${j([...new Set((draft?.tags ?? []).map((t) => sanitizeTag(t)).filter(Boolean))].slice(0, 8))}
 tickers: ${j(movers.map((m) => m.symbol))}
 market:${list(market)}
 macro:${list(macro)}

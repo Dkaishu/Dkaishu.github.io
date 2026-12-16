@@ -4,6 +4,18 @@ const VALID_DRIVERS = new Set(['earnings', 'news', 'technical', 'macro']);
 const GENERIC_TAGS = new Set(['美股复盘', '美股', '投资', '复盘', '每日美股', '美股日报']);
 
 /**
+ * 清洗文章标签：去除会破坏 Astro 单段动态路由 /tags/[tag]/ 的斜杠与 URL 保留字符
+ */
+export function sanitizeTag(tag) {
+  return String(tag ?? '')
+    .trim()
+    .replace(/\s*[/\\?#%]+\s*/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/^-+|-+$/g, '')
+    .trim();
+}
+
+/**
  * 强校验 + 原始行情数据强制回填（确保零数字幻觉、零编造 URL），并组装标准博客 Markdown
  */
 export function validateAndAssemble({ day, marketData, draft, allowedUrls, outPath, hasCover }) {
@@ -122,7 +134,7 @@ export function validateAndAssemble({ day, marketData, draft, allowedUrls, outPa
   // 4. tags 清洗
   const tags = [...new Set(
     (Array.isArray(draft?.tags) ? draft.tags : [])
-      .map((t) => String(t).trim())
+      .map((t) => sanitizeTag(t))
       .filter((t) => t && !GENERIC_TAGS.has(t) && !/^[A-Z]{1,5}$/.test(t)),
   )].slice(0, 10);
 
