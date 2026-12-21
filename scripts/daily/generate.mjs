@@ -9,9 +9,9 @@
  *   node scripts/daily/generate.mjs --force            # 覆盖已存在的同日日报
  *   node scripts/daily/generate.mjs --refresh          # 忽略本地接口缓存，重新拉取数据
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ROOT, loadEnv, withCache } from './http.mjs';
+import { ROOT, formatFetchError, loadEnv, withCache } from './http.mjs';
 import { resolveTradingDay, fetchMarketData } from './fetch-market.mjs';
 import { fetchNewsBundle } from './fetch-news.mjs';
 import { generateReportContent } from './write-report.mjs';
@@ -23,7 +23,7 @@ loadEnv();
 
 function parseArgs(argv) {
   // 默认不生成冗余封面图（页面已用原生交互图表展示数据），如需生成封面可传 --with-cover
-  const args = { date: '', dryRun: false, force: false, refresh: false, withCover: false };
+  const args = { date: '', dryRun: false, force: false, refresh: false, withCover: false, noBackfill: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--date' && argv[i + 1]) args.date = argv[++i];
@@ -31,24 +31,45 @@ function parseArgs(argv) {
     else if (a === '--force') args.force = true;
     else if (a === '--refresh') args.refresh = true;
     else if (a === '--with-cover') args.withCover = true;
+    else if (a === '--no-backfill') args.noBackfill = true;
   }
   return args;
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  if (args.date && !/^\d{4}-\d{2}-\d{2}$/.test(args.date)) {
-    throw new Error(`--date 格式必须为 YYYY-MM-DD，收到: ${args.date}`);
+/**
+ * 找出自最近一篇已有日报之后漏掉的已收盘交易日（最多自动补齐最近 3 个交易日，按时间正序）
+ */
+function resolveTargetDays({ args, day, latestDay, tradingDays }) {
+  if (args.date || args.force || args.dryRun || args.noBackfill) {
+    return [day];
   }
+  const dailyDir = join(ROOT, 'src', 'content', 'daily');
+  if (!existsSync(dailyDir)) return [latestDay];
 
-  // 1. 交易日校验（休市日自动跳过，返回码 0）
-  console.log('[daily] 检查美股最新交易日...');
-  const { isTradingDay, day, latestDay, spx } = await resolveTradingDay(args.date);
-  if (!isTradingDay) {
-    console.log(`[daily] ${day} 为美股休市日（最近交易日为 ${latestDay}），跳过生成。`);
-    return;
+  const existing = readdirSync(dailyDir)
+    .filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f))
+    .map((f) => f.slice(0, 10))
+    .sort();
+  if (!existing.length) return [latestDay];
+
+  const newestExisting = existing[existing.length - 1];
+  const missed = (tradingDays || [latestDay]).filter((d) => d > newestExisting && d <= latestDay);
+  if (!missed.length) return [latestDay];
+
+  const MAX_BACKFILL = 3;
+  if (missed.length > MAX_BACKFILL) {
+    console.warn(
+      `[daily] 检测到 ${missed.length} 个未生成交易日（${missed.join(', ')}），仅自动补齐最近 ${MAX_BACKFILL} 个交易日。`,
+    );
+    return missed.slice(-MAX_BACKFILL);
   }
+  if (missed.length > 1) {
+    console.log(`[daily] 检测到连续漏跑 ${missed.length} 个交易日，将按时间顺序自动补齐: ${missed.join(', ')}`);
+  }
+  return missed;
+}
 
+async function generateSingleDay(day, spx, args) {
   const outPath = join(ROOT, 'src', 'content', 'daily', `${day}.md`);
   const coverPath = join(ROOT, 'src', 'assets', 'covers', `${day}.webp`);
 
@@ -116,7 +137,28 @@ async function main() {
   await writeLocalizedReports({ zhPath: outPath, zhMarkdown: result.markdown, force: args.force });
 }
 
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.date && !/^\d{4}-\d{2}-\d{2}$/.test(args.date)) {
+    throw new Error(`--date 格式必须为 YYYY-MM-DD，收到: ${args.date}`);
+  }
+
+  // 1. 交易日校验（休市日自动跳过，返回码 0）
+  console.log('[daily] 检查美股最新交易日...');
+  const { isTradingDay, day, latestDay, tradingDays, spx } = await resolveTradingDay(args.date);
+  if (!isTradingDay) {
+    console.log(`[daily] ${day} 为美股休市日（最近交易日为 ${latestDay}），跳过生成。`);
+    return;
+  }
+
+  const targetDays = resolveTargetDays({ args, day, latestDay, tradingDays });
+  for (const targetDay of targetDays) {
+    await generateSingleDay(targetDay, spx, args);
+  }
+}
+
 main().catch((err) => {
-  console.error(`[daily] 生成失败: ${err.stack || err.message}`);
+  console.error(`[daily] 生成失败: ${formatFetchError(err)}`);
+  if (err?.stack) console.error(err.stack);
   process.exit(1);
 });

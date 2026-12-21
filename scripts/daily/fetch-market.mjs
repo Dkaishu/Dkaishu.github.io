@@ -195,12 +195,12 @@ export async function resolveTradingDay(targetDate) {
   const latestDay = tradingDays[tradingDays.length - 1];
 
   if (!targetDate) {
-    return { isTradingDay: true, day: latestDay, latestDay, spx };
+    return { isTradingDay: true, day: latestDay, latestDay, tradingDays, spx };
   }
   if (!tradingDays.includes(targetDate)) {
-    return { isTradingDay: false, day: targetDate, latestDay, spx };
+    return { isTradingDay: false, day: targetDate, latestDay, tradingDays, spx };
   }
-  return { isTradingDay: true, day: targetDate, latestDay, spx };
+  return { isTradingDay: true, day: targetDate, latestDay, tradingDays, spx };
 }
 
 /**

@@ -29,6 +29,32 @@ export function loadEnv() {
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * 提取 fetch / undici 异常的真实底层原因链（如 UND_ERR_CONNECT_TIMEOUT / ECONNREFUSED）
+ */
+export function formatFetchError(err) {
+  if (!err) return 'Unknown error';
+  const parts = [];
+  const seen = new Set();
+  let cur = err;
+  while (cur && !seen.has(cur) && parts.length < 5) {
+    seen.add(cur);
+    const code = cur.code ? `${cur.code}: ` : '';
+    const msg = cur.message || String(cur);
+    const item = `${code}${msg}`.trim();
+    if (item && !parts.includes(item)) parts.push(item);
+    if (Array.isArray(cur.errors) && cur.errors.length) {
+      const sub = cur.errors
+        .slice(0, 3)
+        .map((e) => `${e?.code ? `${e.code}: ` : ''}${e?.message || String(e)}`)
+        .join('; ');
+      if (sub) parts.push(`[${sub}]`);
+    }
+    cur = cur.cause;
+  }
+  return parts.join(' -> ');
+}
+
 // 各域名最小请求间隔（毫秒），防止触发限流/风控
 const HOST_MIN_INTERVAL = {
   'query1.finance.yahoo.com': 450,
@@ -108,10 +134,14 @@ export async function fetchJson(url, options = {}) {
       return await res.json();
     } catch (err) {
       lastErr = err;
+      const detail = formatFetchError(err);
       if (attempt < retries) {
         const backoff = Math.min(1500 * 2 ** attempt, 10000);
-        console.warn(`[http] ${label} 请求异常: ${err.message}，${backoff}ms 后重试 (${attempt + 1}/${retries})`);
+        console.warn(`[http] ${label} 请求异常: ${detail}，${backoff}ms 后重试 (${attempt + 1}/${retries})`);
         await sleep(backoff);
+      } else {
+        const wrapped = new Error(`${label} 请求失败: ${detail}`, { cause: err });
+        lastErr = wrapped;
       }
     }
   }

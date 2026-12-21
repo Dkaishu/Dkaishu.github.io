@@ -16,6 +16,11 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# 统一 UTF-8 编码，避免 PowerShell 5.1 捕获 Node 中文输出时出现 GBK 乱码
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[Console]::InputEncoding = $utf8NoBom
+[Console]::OutputEncoding = $utf8NoBom
+$OutputEncoding = $utf8NoBom
 $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 Set-Location $RepoRoot
 
@@ -49,6 +54,7 @@ function Invoke-Native([string]$Label, [scriptblock]$Cmd) {
 
 # 读取 .env 中的代理设置（若填写则启用 Node 24 原生代理支持）
 $EnvFile = Join-Path $RepoRoot ".env"
+$ConfiguredProxy = ""
 if (Test-Path $EnvFile) {
   Get-Content $EnvFile | ForEach-Object {
     if ($_ -match '^\s*(HTTPS_PROXY|HTTP_PROXY)\s*=\s*(.+)$') {
@@ -57,8 +63,29 @@ if (Test-Path $EnvFile) {
       if ($v) {
         [Environment]::SetEnvironmentVariable($k, $v, "Process")
         $env:NODE_USE_ENV_PROXY = "1"
+        if (-not $ConfiguredProxy) { $ConfiguredProxy = $v }
       }
     }
+  }
+}
+
+function Test-ProxyHealth([string]$ProxyUrl) {
+  if (-not $ProxyUrl) { return }
+  try {
+    $uri = [Uri]$ProxyUrl
+    if ($uri.Host -in @("127.0.0.1", "localhost", "::1") -and $uri.Port -gt 0) {
+      $client = New-Object System.Net.Sockets.TcpClient
+      $iar = $client.BeginConnect($uri.Host, $uri.Port, $null, $null)
+      $connected = $iar.AsyncWaitHandle.WaitOne(2000, $false)
+      if (-not $connected -or -not $client.Connected) {
+        $client.Close()
+        throw "本机代理端口未监听，请确认代理客户端（如 v2rayN/xray）已启动"
+      }
+      $client.EndConnect($iar)
+      $client.Close()
+    }
+  } catch {
+    throw "代理预检失败: $($_.Exception.Message)"
   }
 }
 
@@ -71,7 +98,12 @@ try {
     Invoke-Native "git pull" { git pull --rebase --autostash origin main }
   }
 
-  # 2. 生成日报
+  # 1.5 代理连通性预检（若 .env 配置了本机代理）
+  if ($ConfiguredProxy) {
+    Test-ProxyHealth $ConfiguredProxy
+  }
+
+  # 2. 生成日报（自动补齐最近漏跑交易日，最多 3 天）
   $genArgs = @("scripts/daily/generate.mjs")
   if ($Date) { $genArgs += @("--date", $Date) }
   if ($Force) { $genArgs += "--force" }
@@ -80,12 +112,12 @@ try {
   Log ("运行日报生成器: node " + ($genArgs -join " "))
   Invoke-Native "日报生成" { & node @genArgs }
 
-  # 3. 周六（北京时间周五收盘后）或显式传 -Weekly 时自动生成美股周报
+  # 3. 幂等检查并生成最近完整交易周的美股周报（若周六漏跑，次日会自动补齐；已存在则秒级跳过）
   $isSaturday = (Get-Date).DayOfWeek -eq [System.DayOfWeek]::Saturday
-  if ($Weekly -or $isSaturday) {
+  if ((-not $Date) -or $Weekly) {
     $wkArgs = @("scripts/daily/generate-weekly.mjs")
-    if ($Force) { $wkArgs += "--force" }
-    Log ("运行周报生成器: node " + ($wkArgs -join " "))
+    if ($Force -and $Weekly) { $wkArgs += "--force" }
+    Log ("检查/运行周报生成器: node " + ($wkArgs -join " "))
     Invoke-Native "周报生成" { & node @wkArgs }
   }
 
@@ -164,10 +196,14 @@ try {
 } catch {
   $errMsg = $_.Exception.Message
   Log "[ERROR] 任务异常终止: $errMsg"
-  # 尝试发送失败告警邮件（未配置 SMTP 时会自动跳过，不掩盖原始错误）
+  # 尝试发送失败告警邮件（未配置 SMTP 时会自动跳过，并记录日志便于排查）
   $prevPref = $ErrorActionPreference
   $ErrorActionPreference = "Continue"
-  & node scripts/daily/notify-email.mjs --subject "[DK说] 美股日报/周报自动任务失败" --body "错误信息：$errMsg`n主机：$env:COMPUTERNAME" --log "$LogFile" 2>&1 | Out-Null
+  & node scripts/daily/notify-email.mjs --subject "[DK说] 美股日报/周报自动任务失败" --body "错误信息：$errMsg`n主机：$env:COMPUTERNAME" --log "$LogFile" 2>&1 | ForEach-Object {
+    $t = $_.ToString()
+    Write-Host $t
+    Add-Content -Path $LogFile -Value $t -Encoding UTF8
+  }
   $ErrorActionPreference = $prevPref
   exit 1
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Linux 服务器每日美股日报/周报：自动生成 -> 构建校验 -> git push 上线 -> 失败发邮件告警
-# 建议 cron（周二至周六 06:30 北京时间，周六自动顺带生成周报）：
-#   30 6 * * 2-6 /path/to/dk-blog/scripts/run-daily.sh >> /path/to/dk-blog/logs/cron.log 2>&1
+# 建议 cron（每天 06:30 北京时间；美股休市日自动跳过日报，周六顺带生成美股周报与 AI 深度周报）：
+#   30 6 * * * /path/to/dk-blog/scripts/run-daily.sh >> /path/to/dk-blog/logs/cron.log 2>&1
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -34,10 +34,8 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 git pull --rebase --autostash origin main
 node scripts/daily/generate.mjs "$@"
 
-# 周六自动生成本周美股周报
-if [ "$(date +%u)" -eq 6 ]; then
-  node scripts/daily/generate-weekly.mjs
-fi
+# 幂等检查并生成最近完整交易周的美股周报（若周六漏跑，次日自动补齐；已存在则秒级跳过）
+node scripts/daily/generate-weekly.mjs
 
 # AI 技术与产品情报：每日静默采集 + 优质长文深度解析 + 周六 AI 深度周报（异常不阻断美股日报）
 {

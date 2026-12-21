@@ -9,7 +9,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ROOT, fetchJson, loadEnv, toEtDate } from './http.mjs';
+import { ROOT, fetchJson, formatFetchError, loadEnv, toEtDate } from './http.mjs';
 import { WATCHLIST } from './fetch-market.mjs';
 import { tavilySearch } from './fetch-news.mjs';
 import { callLlmJson } from './llm.mjs';
@@ -73,23 +73,37 @@ function isoWeekInfo(dateStr) {
 }
 
 async function fetchChart1Mo(symbol) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1mo&interval=1d&includePrePost=false`;
-  const json = await fetchJson(url, { label: `yahoo-wk:${symbol}`, retries: 2 });
-  const result = json?.chart?.result?.[0];
-  if (!result?.timestamp?.length) throw new Error(`无K线数据: ${symbol}`);
-  const closes = result.indicators?.quote?.[0]?.close ?? [];
-  const isUtcAsset = symbol.endsWith('-USD');
-  const bars = [];
-  for (let i = 0; i < result.timestamp.length; i++) {
-    const close = closes[i];
-    if (close == null || Number.isNaN(close)) continue;
-    const date = isUtcAsset
-      ? new Date(result.timestamp[i] * 1000).toISOString().slice(0, 10)
-      : toEtDate(result.timestamp[i]);
-    if (bars.length && bars[bars.length - 1].date === date) bars[bars.length - 1] = { date, close };
-    else bars.push({ date, close });
+  const encoded = encodeURIComponent(symbol);
+  const urls = [
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encoded}?range=1mo&interval=1d&includePrePost=false`,
+    `https://query2.finance.yahoo.com/v8/finance/chart/${encoded}?range=1mo&interval=1d&includePrePost=false`,
+  ];
+
+  let lastErr;
+  for (const url of urls) {
+    try {
+      const json = await fetchJson(url, { label: `yahoo-wk:${symbol}`, retries: 2 });
+      const result = json?.chart?.result?.[0];
+      if (!result?.timestamp?.length) throw new Error(`无K线数据: ${symbol}`);
+      const closes = result.indicators?.quote?.[0]?.close ?? [];
+      const isUtcAsset = symbol.endsWith('-USD');
+      const bars = [];
+      for (let i = 0; i < result.timestamp.length; i++) {
+        const close = closes[i];
+        if (close == null || Number.isNaN(close)) continue;
+        const date = isUtcAsset
+          ? new Date(result.timestamp[i] * 1000).toISOString().slice(0, 10)
+          : toEtDate(result.timestamp[i]);
+        if (bars.length && bars[bars.length - 1].date === date) bars[bars.length - 1] = { date, close };
+        else bars.push({ date, close });
+      }
+      if (!bars.length) throw new Error(`无有效收盘价: ${symbol}`);
+      return bars;
+    } catch (err) {
+      lastErr = err;
+    }
   }
-  return bars;
+  throw lastErr;
 }
 
 /**
@@ -410,6 +424,7 @@ ${sources.length ? `sources:${list(sources)}\n` : ''}---`;
 }
 
 main().catch((err) => {
-  console.error(`[weekly] 生成失败: ${err.stack || err.message}`);
+  console.error(`[weekly] 生成失败: ${formatFetchError(err)}`);
+  if (err?.stack) console.error(err.stack);
   process.exit(1);
 });
