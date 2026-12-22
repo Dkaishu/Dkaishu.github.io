@@ -51,6 +51,10 @@ const copy =
     ? {
         stripAria: 'Market overview',
         closeSuffix: 'Close',
+        fromHigh: 'vs ATH',
+        newAth: 'New ATH',
+        fromHighTip: (v: string) => `${v}% from all-time closing high`,
+        newAthTip: 'New all-time closing high (0.00%)',
         topMovers: (n: number) => `Top ${n} Movers`,
         sectorBreadth: 'Sector Leaders & Laggards',
         leaders: 'Top Gainers',
@@ -62,6 +66,10 @@ const copy =
       ? {
           stripAria: '市場概覽',
           closeSuffix: '收盤',
+          fromHigh: '距高點',
+          newAth: '新高',
+          fromHighTip: (v: string) => `距歷史收盤高點 ${v}%`,
+          newAthTip: '創歷史收盤新高（距高點 0.00%）',
           topMovers: (n: number) => `今日異動 Top ${n}`,
           sectorBreadth: '類股冷暖',
           leaders: '領漲類股',
@@ -72,6 +80,10 @@ const copy =
       : {
           stripAria: '市场概览',
           closeSuffix: '收盘',
+          fromHigh: '距高点',
+          newAth: '新高',
+          fromHighTip: (v: string) => `距历史收盘高点 ${v}%`,
+          newAthTip: '创历史收盘新高（距高点 0.00%）',
           topMovers: (n: number) => `今日异动 Top ${n}`,
           sectorBreadth: '板块冷暖',
           leaders: '领涨板块',
@@ -106,6 +118,15 @@ const jsonLd = [{
           <div>
             <span class="ticker-name">{m.name}</span>
             <span class="ticker-value">{numText(m.close)} <span class={`pct pct-pill ${pctClass(m.change_pct)}`}>{pctText(m.change_pct)}</span></span>
+            {m.from_high_pct !== undefined && (
+              <span class="ticker-ath" title={m.from_high_pct >= 0 ? copy.newAthTip : copy.fromHighTip(m.from_high_pct.toFixed(2))}>
+                {m.from_high_pct >= 0 ? (
+                  <>{copy.newAth} <span class="pct up">0.00%</span></>
+                ) : (
+                  <>{copy.fromHigh} <span class="pct down">{m.from_high_pct.toFixed(2)}%</span></>
+                )}
+              </span>
+            )}
           </div>
         ))}
         <div class="ticker-date">{dateStr(latest.date)} {copy.closeSuffix}</div>

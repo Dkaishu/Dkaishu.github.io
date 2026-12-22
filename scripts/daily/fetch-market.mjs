@@ -230,27 +230,48 @@ async function fetchScreenerExtras() {
 }
 
 /**
+ * 计算截至指定交易日（含当日）距历史收盘高点（ATH）的涨跌百分比：
+ * - 创新高（close >= 历史最高收盘）返回 0
+ * - 低于历史高点返回负数百分比（如 -6.01）
+ */
+export function calcFromHighPct(bars, targetDay, close) {
+  if (!Array.isArray(bars) || !bars.length || !Number.isFinite(close) || close <= 0) return undefined;
+  let athClose = close;
+  for (const b of bars) {
+    if (b.date > targetDay) continue;
+    if (Number.isFinite(b.close) && b.close > athClose) athClose = b.close;
+  }
+  if (!Number.isFinite(athClose) || athClose <= 0) return undefined;
+  if (close >= athClose) return 0;
+  const pct = round2(((close - athClose) / athClose) * 100);
+  return pct === 0 ? 0 : pct;
+}
+
+/**
  * 采集完整交易日行情数据（指数、宏观、11大板块、候选异动股 Top 18）
  */
 export async function fetchMarketData(day, spxChart) {
   console.log(`[market] 开始采集 ${day} 行情数据...`);
 
-  // 1. 三大主指数（附近 10 日收盘序列 spark 与近 5 日涨跌幅，用于 KPI 趋势图）
+  // 1. 三大主指数（拉取 10 年日线计算历史收盘高点 ATH，同时提取近 10 日序列 spark 与近 5 日涨跌幅）
   const market = [];
   for (const idx of MARKET_INDICES) {
-    const chart = idx.symbol === '^GSPC' && spxChart ? spxChart : await fetchYahooChart(idx.symbol, '1mo');
+    const canReuseSpx = idx.symbol === '^GSPC' && spxChart?.bars?.length >= 200;
+    const chart = canReuseSpx ? spxChart : await fetchYahooChart(idx.symbol, '10y');
     const bar = pickBarForDay(chart, day);
     if (!bar) throw new Error(`指数 ${idx.symbol} 缺少 ${day} 数据`);
     const pos = chart.bars.findIndex((b) => b.date === day);
     const spark = chart.bars.slice(Math.max(0, pos - 9), pos + 1).map((b) => round2(b.close));
     const bar5d = pos >= 5 ? chart.bars[pos - 5] : null;
     const change5d = bar5d ? round2(((bar.close - bar5d.close) / bar5d.close) * 100) : undefined;
+    const fromHighPct = calcFromHighPct(chart.bars, day, bar.close);
     market.push({
       name: idx.name,
       symbol: idx.symbol,
       close: bar.close,
       change_pct: bar.change_pct,
       ...(change5d !== undefined ? { change_5d_pct: change5d } : {}),
+      ...(fromHighPct !== undefined ? { from_high_pct: fromHighPct } : {}),
       spark,
     });
   }

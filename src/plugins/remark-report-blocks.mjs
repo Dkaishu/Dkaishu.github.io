@@ -22,6 +22,10 @@ const CHART_I18N = {
     drivers: { earnings: '财报', news: '消息', technical: '技术面', macro: '宏观' },
     d5: '5日',
     d5Long: '近5日',
+    fromHigh: '距高点',
+    newAth: '新高',
+    fromHighTip: (v) => `距历史收盘高点 ${v}%`,
+    newAthTip: '创历史收盘新高（距高点 0.00%）',
     closeLabel: '收盘',
     macroAria: '跨资产温度计',
     heatmapTitle: '板块热力图',
@@ -42,6 +46,10 @@ const CHART_I18N = {
     drivers: { earnings: '財報', news: '消息', technical: '技術面', macro: '宏觀' },
     d5: '5日',
     d5Long: '近5日',
+    fromHigh: '距高點',
+    newAth: '新高',
+    fromHighTip: (v) => `距歷史收盤高點 ${v}%`,
+    newAthTip: '創歷史收盤新高（距高點 0.00%）',
     closeLabel: '收盤',
     macroAria: '跨資產溫度計',
     heatmapTitle: '類股熱力圖',
@@ -62,6 +70,10 @@ const CHART_I18N = {
     drivers: { earnings: 'Earnings', news: 'News', technical: 'Technical', macro: 'Macro' },
     d5: '5D',
     d5Long: '5D',
+    fromHigh: 'vs ATH',
+    newAth: 'New ATH',
+    fromHighTip: (v) => `${v}% from all-time closing high`,
+    newAthTip: 'New all-time closing high (0.00%)',
     closeLabel: 'Close',
     macroAria: 'Cross-asset indicators',
     heatmapTitle: 'Sector Heatmap',
@@ -125,6 +137,12 @@ function marketDashboard(rows = [], macroRows = [], sectorRows = [], locale = 'z
         r.change_5d_pct !== undefined
           ? `<span class="kpi-5d">${ui.d5} <span class="pct ${dir(r.change_5d_pct)}">${r.change_5d_pct > 0 ? '+' : ''}${r.change_5d_pct.toFixed(2)}%</span></span>`
           : '';
+      const subAth =
+        r.from_high_pct !== undefined
+          ? r.from_high_pct >= 0
+            ? `<span class="kpi-ath" title="${esc(ui.newAthTip)}">${ui.newAth} <span class="pct up">0.00%</span></span>`
+            : `<span class="kpi-ath" title="${esc(ui.fromHighTip(r.from_high_pct.toFixed(2)))}">${ui.fromHigh} <span class="pct down">${r.from_high_pct.toFixed(2)}%</span></span>`
+          : '';
       return `<div class="kpi-row">
         <div class="kpi-meta">
           <span class="kpi-name">${esc(r.name)}</span>
@@ -134,6 +152,7 @@ function marketDashboard(rows = [], macroRows = [], sectorRows = [], locale = 'z
         <div class="kpi-delta">
           ${pct(r.change_pct, true)}
           ${sub5d}
+          ${subAth}
         </div>
       </div>`;
     })

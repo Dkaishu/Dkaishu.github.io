@@ -10,7 +10,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ROOT, fetchJson, formatFetchError, loadEnv, toEtDate } from './http.mjs';
-import { WATCHLIST } from './fetch-market.mjs';
+import { WATCHLIST, calcFromHighPct } from './fetch-market.mjs';
 import { tavilySearch } from './fetch-news.mjs';
 import { callLlmJson } from './llm.mjs';
 import { sanitizeTag } from './validate.mjs';
@@ -72,11 +72,11 @@ function isoWeekInfo(dateStr) {
   };
 }
 
-async function fetchChart1Mo(symbol) {
+async function fetchChart(symbol, range = '1mo') {
   const encoded = encodeURIComponent(symbol);
   const urls = [
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encoded}?range=1mo&interval=1d&includePrePost=false`,
-    `https://query2.finance.yahoo.com/v8/finance/chart/${encoded}?range=1mo&interval=1d&includePrePost=false`,
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encoded}?range=${range}&interval=1d&includePrePost=false`,
+    `https://query2.finance.yahoo.com/v8/finance/chart/${encoded}?range=${range}&interval=1d&includePrePost=false`,
   ];
 
   let lastErr;
@@ -186,7 +186,7 @@ async function main() {
   const dryRun = argv.includes('--dry-run');
 
   console.log('[weekly] 检查最近一个已完整收盘交易周...');
-  const spxBars = await fetchChart1Mo('^GSPC');
+  const spxBars = await fetchChart('^GSPC', '1mo');
   // 剔除当前美东尚在盘中的未收盘日线，并找出最近一个已完成（或最新周五）的周
   const nowEt = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/New_York',
@@ -225,17 +225,24 @@ async function main() {
   const market = [];
   let reportDate = wk.fri;
   for (const idx of MARKET_INDICES) {
-    const bars = idx.symbol === '^GSPC' ? closedBars : await fetchChart1Mo(idx.symbol);
+    const bars = await fetchChart(idx.symbol, '10y');
     const w = calcWeeklyBar(bars, wk.mon, wk.fri);
     if (!w) throw new Error(`指数 ${idx.symbol} 缺少 ${wk.key} 数据`);
     if (idx.symbol === '^GSPC') reportDate = w.last_date;
-    market.push({ name: idx.name, close: w.close, change_pct: w.change_pct, spark: w.spark });
+    const fromHighPct = calcFromHighPct(bars, w.last_date, w.close);
+    market.push({
+      name: idx.name,
+      close: w.close,
+      change_pct: w.change_pct,
+      ...(fromHighPct !== undefined ? { from_high_pct: fromHighPct } : {}),
+      spark: w.spark,
+    });
   }
 
   const macro = [];
   for (const item of MACRO_ASSETS) {
     try {
-      const bars = await fetchChart1Mo(item.symbol);
+      const bars = await fetchChart(item.symbol, '1mo');
       const w = calcWeeklyBar(bars, wk.mon, wk.fri);
       if (!w) continue;
       if (item.symbol === '^TNX') {
@@ -262,7 +269,7 @@ async function main() {
   const sectors = [];
   for (const sec of SECTOR_ETFS) {
     try {
-      const bars = await fetchChart1Mo(sec.symbol);
+      const bars = await fetchChart(sec.symbol, '1mo');
       const w = calcWeeklyBar(bars, wk.mon, wk.fri);
       if (w) sectors.push({ name: sec.name, change_pct: w.change_pct });
     } catch {}
@@ -274,7 +281,7 @@ async function main() {
   const weeklyMoversPool = [];
   for (const sym of coreSymbols) {
     try {
-      const bars = await fetchChart1Mo(sym);
+      const bars = await fetchChart(sym, '1mo');
       const w = calcWeeklyBar(bars, wk.mon, wk.fri);
       if (w) {
         weeklyMoversPool.push({

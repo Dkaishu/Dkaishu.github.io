@@ -25,6 +25,7 @@ const report = ({ image }: { image: () => z.ZodTypeAny }) =>
           close: z.number(),
           change_pct: z.number(),
           change_5d_pct: z.number().optional(),
+          from_high_pct: z.number().optional(),
           spark: z.array(z.number()).default([]),
         }),
       )

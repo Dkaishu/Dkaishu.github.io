@@ -112,7 +112,7 @@ export function convertMarkdownToZhTw(rawMarkdown) {
       const val = coverMatch[2].trim().replace(/^["']|["']$/g, '');
       return `${coverMatch[1]}${adjustCoverPath(val)}`;
     }
-    if (/^\s*(url|symbol|driver|date|updated|dir|close|change_pct|change_5d_pct|spark|draft|risk|video|tickers|youtube|bilibili):/.test(line)) {
+    if (/^\s*(url|symbol|driver|date|updated|dir|close|change_pct|change_5d_pct|from_high_pct|spark|draft|risk|video|tickers|youtube|bilibili):/.test(line)) {
       return line;
     }
     // 处理单行 JSON 数组：例如 tags: ["英伟达","特斯拉"]

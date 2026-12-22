@@ -38,11 +38,12 @@ export function validateAndAssemble({ day, marketData, draft, allowedUrls, outPa
   if (highlights.length < 2) errors.push('highlights 少于 2 条');
 
   // 1. market / macro / sectors 100% 取自原始行情数据
-  const market = marketData.market.map(({ name, close, change_pct, change_5d_pct, spark }) => ({
+  const market = marketData.market.map(({ name, close, change_pct, change_5d_pct, from_high_pct, spark }) => ({
     name,
     close,
     change_pct,
     ...(change_5d_pct !== undefined ? { change_5d_pct } : {}),
+    ...(from_high_pct !== undefined ? { from_high_pct } : {}),
     ...(Array.isArray(spark) && spark.length > 1 ? { spark } : {}),
   }));
 
